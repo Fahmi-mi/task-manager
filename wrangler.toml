@@ -1,0 +1,14 @@
+name = "task-manager"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "task-manager-db"
+database_id = "ec4bdbb1-dfa8-428c-9967-fe69f1024a31"
