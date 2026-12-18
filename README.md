@@ -1,12 +1,11 @@
-# Gr8r Studio
+# Task Manager
 
-A calm, structured project management workspace: home dashboard, inbox, my tasks, projects with
-board / list / table / calendar / timeline / files views, members, teams, activity and settings.
+A personal project and task management workspace: home dashboard, inbox, my tasks, projects with
+board / list / table / calendar / timeline / files views, activity, and settings.
 
-Built with plain JavaScript ES modules and CSS, bundled by [Vite](https://vite.dev). There is no
-UI framework and no runtime dependency.
+Built with plain JavaScript ES modules and CSS, bundled by [Vite](https://vite.dev), with D1 auth and workspace sync on Cloudflare Workers.
 
-![Gr8r Studio home dashboard](docs/preview.png)
+![Task Manager home dashboard](docs/preview.png)
 
 ## Getting started
 
