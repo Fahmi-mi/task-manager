@@ -309,8 +309,6 @@ test('UI & store work with zero seed data, Task Manager branding, normal login o
     const { pageProjects } = await import('../src/pages/projects.js');
     const { pageTasks } = await import('../src/pages/tasks.js');
     const { pageMyTasks } = await import('../src/pages/my-tasks.js');
-    const { pageInbox } = await import('../src/pages/inbox.js');
-    const { pageNotifications } = await import('../src/pages/notifications.js');
     const { pageFavorites } = await import('../src/pages/favorites.js');
     const { pageActivity } = await import('../src/pages/activity.js');
     const { pageSearch } = await import('../src/pages/search.js');
@@ -349,8 +347,6 @@ test('UI & store work with zero seed data, Task Manager branding, normal login o
       pageProjects,
       pageTasks,
       pageMyTasks,
-      pageInbox,
-      pageNotifications,
       pageFavorites,
       pageActivity,
       pageSearch,

@@ -94,7 +94,7 @@ export function drawerHtml(t) {
 
       <div class="dsec">
         <div class="tabs" style="margin-bottom:6px">${[
-          ['comments', `Comments`, cs.length],
+          ['notes', 'Notes', cs.length],
           ['activity', 'Activity', acts.length],
         ]
           .map(
@@ -103,12 +103,12 @@ export function drawerHtml(t) {
           )
           .join('')}</div>
         ${
-          tab === 'comments'
+          tab === 'notes' || tab === 'comments'
             ? `
-          ${cs.length ? cs.map(commentHtml).join('') : `<p class="faint" style="font-size:13px;margin:10px 0">No comments yet. Start the conversation.</p>`}
+          ${cs.length ? cs.map(commentHtml).join('') : `<p class="faint" style="font-size:13px;margin:10px 0">No notes yet.</p>`}
           <div class="row" style="align-items:flex-start;gap:10px;margin-top:8px">${av('md', false)}<div class="grow" style="position:relative">
-            <div class="cbox"><textarea id="d-cmt" data-in="draft" data-id="${t.id}" data-key-mod-enter="postComment" placeholder="Add a note or comment…" aria-label="Comment" rows="2" data-autosize>${esc(u.drafts[t.id] || '')}</textarea>
-            <div class="row"><label class="ibtn ibtn-xs" data-tip="Attach file" style="cursor:pointer">${ic('paperclip', 14)}<input type="file" multiple hidden data-in="uploadFiles" data-task="${t.id}" data-project="${t.project}"></label><span class="sp"></span><span class="faint hide-m" style="font-size:11px">${MOD}+Enter</span><button class="btn btn-primary btn-sm" data-a="postComment" data-id="${t.id}">Comment</button></div></div>
+            <div class="cbox"><textarea id="d-cmt" data-in="draft" data-id="${t.id}" data-key-mod-enter="postComment" placeholder="Add a note…" aria-label="Note" rows="2" data-autosize>${esc(u.drafts[t.id] || '')}</textarea>
+            <div class="row"><label class="ibtn ibtn-xs" data-tip="Attach file" style="cursor:pointer">${ic('paperclip', 14)}<input type="file" multiple hidden data-in="uploadFiles" data-task="${t.id}" data-project="${t.project}"></label><span class="sp"></span><span class="faint hide-m" style="font-size:11px">${MOD}+Enter</span><button class="btn btn-primary btn-sm" data-a="postComment" data-id="${t.id}">Add note</button></div></div>
           </div></div>`
             : `
           <div style="padding-top:4px">${acts.map(a => `<div class="act-line"><span class="ico">${av('sm', false)}</span><span class="grow"><b>You</b> ${esc(a.verb.replace(/ of$/, ''))}${a.extra ? ' ' + esc(a.extra) : ''}</span><time class="faint" style="font-size:11.5px">${ago(a.at)}</time></div>`).join('')}
@@ -120,14 +120,5 @@ export function drawerHtml(t) {
   </aside>`;
 }
 export function commentHtml(c) {
-  return `<div class="cmt">${av('md', false)}<div class="body"><div class="who"><b>${esc(userProfile().name)}</b><time>${ago(c.at)}</time><span class="sp"></span><button class="ibtn ibtn-xs" data-a="delComment" data-id="${c.id}" aria-label="Delete comment" data-tip="Delete">${ic('trash-2', 12)}</button></div><div class="txt">${fmtComment(c.text)}</div>
-    <div class="reacts">${Object.entries(c.re || {})
-      .filter(([, v]) => v.length)
-      .map(
-        ([e, v]) =>
-          `<button class="react mine" data-a="react" data-id="${c.id}" data-e="${e}" aria-label="${e} ${v.length}">${e}<span class="num">${v.length}</span></button>`,
-      )
-      .join(
-        '',
-      )}<button class="react" data-a="pop" data-pop="emoji" data-id="${c.id}" aria-label="Add reaction" style="color:var(--text-3)">${ic('smile-plus', 13)}</button></div></div></div>`;
+  return `<div class="cmt">${av('md', false)}<div class="body"><div class="who"><b>${esc(userProfile().name)}</b><time>${ago(c.at)}</time><span class="sp"></span><button class="ibtn ibtn-xs" data-a="delComment" data-id="${c.id}" aria-label="Delete note" data-tip="Delete">${ic('trash-2', 12)}</button></div><div class="txt">${fmtComment(c.text)}</div></div></div>`;
 }

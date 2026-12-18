@@ -218,7 +218,6 @@ export function settingsBody(sec, title) {
             [
               ['home', 'Home'],
               ['mytasks', 'My Tasks'],
-              ['inbox', 'Inbox'],
             ],
             P.home,
           ),
@@ -236,7 +235,7 @@ export function settingsBody(sec, title) {
           ),
         ) +
         srow('Confirm before deleting tasks', '', tog('confirmDel', P.confirmDel !== false)) +
-        srow('Spellcheck', 'Check spelling in descriptions and comments.', tog('spell', P.spell !== false))
+        srow('Spellcheck', 'Check spelling in descriptions and notes.', tog('spell', P.spell !== false))
       );
     case 'shortcuts':
       return (
