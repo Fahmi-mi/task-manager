@@ -3,9 +3,8 @@
    ===================================================================== */
 import { ago, dOff, esc, fmtDate } from '../core/utils.js';
 import { ic, wsLogo } from '../core/icons.js';
-import { D, S, me } from '../core/store.js';
+import { D, S, userProfile } from '../core/store.js';
 import { av, pIcon } from '../ui/helpers.js';
-import { teamsGrid } from './members.js';
 import { page404 } from './errors.js';
 import { SHORTCUTS } from '../overlays/modals.js';
 
@@ -18,13 +17,7 @@ export const SET_NAV = [
       ['datetime', 'Date & time', 'clock'],
     ],
   ],
-  [
-    'Workspace',
-    [
-      ['projects', 'Projects', 'folder-kanban'],
-      ['teams', 'Teams', 'users-round'],
-    ],
-  ],
+  ['Workspace', [['projects', 'Projects', 'folder-kanban']]],
   [
     'Personal',
     [
@@ -178,12 +171,6 @@ export function settingsBody(sec, title) {
           ),
         )
       );
-    case 'teams':
-      return (
-        H('Teams group your projects by area.') +
-        `<div class="row" style="margin-bottom:14px"><button class="btn btn-primary btn-sm" data-a="newTeam">${ic('plus', 14)}New team</button></div>` +
-        (d.teams?.length ? teamsGrid() : `<p class="faint">No teams yet.</p>`)
-      );
     case 'projects': {
       const arch = d.projects.filter(p => p.archived);
       return (
@@ -209,11 +196,11 @@ export function settingsBody(sec, title) {
     }
     case 'profile': {
       const err = S.ui.errors.pname2;
-      const cur = me() || {};
+      const cur = userProfile();
       return (
         H('Your personal profile.') +
         `<form data-submit="saveProfile" class="col" style="gap:16px;max-width:440px">
-      <div class="row" style="gap:14px">${av(d.me, 'xl', false)}<div><div class="label" style="margin-bottom:6px">Avatar color</div><div class="swatches">${['#5A67D8', '#C54B78', '#3B82C4', '#23918A', '#C48A1E', '#8662C9'].map(c => `<button type="button" class="sw ${cur.c === c ? 'on' : ''}" style="--c:${c};width:22px;height:22px" data-a="avColor" data-v="${c}" aria-label="Color"></button>`).join('')}</div></div></div>
+      <div class="row" style="gap:14px">${av('xl', false)}<div><div class="label" style="margin-bottom:6px">Avatar color</div><div class="swatches">${['#5A67D8', '#C54B78', '#3B82C4', '#23918A', '#C48A1E', '#8662C9'].map(c => `<button type="button" class="sw ${cur.c === c ? 'on' : ''}" style="--c:${c};width:22px;height:22px" data-a="avColor" data-v="${c}" aria-label="Color"></button>`).join('')}</div></div></div>
       <div class="field"><label class="label" for="pf-name">Full name</label><input class="input ${err ? 'is-error' : ''}" id="pf-name" value="${esc(P.name)}">${err ? `<span class="err">${ic('circle-alert', 12)}${err}</span>` : ''}</div>
       <div class="field"><label class="label" for="pf-title">Title</label><input class="input" id="pf-title" value="${esc(P.title)}"></div>
       <div class="field"><label class="label" for="pf-email">Email</label><input class="input" id="pf-email" value="${esc(S.ui.authUser?.email || cur.email || '')}" disabled></div>

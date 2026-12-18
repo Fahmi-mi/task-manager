@@ -26,10 +26,6 @@ document.addEventListener(
         }
       }
     }
-    if (S.ui.mention && !e.target.closest('.cbox') && !(el && el.dataset.a === 'pickMention')) {
-      S.ui.mention = null;
-      if (!el) render();
-    }
     if (!el) return;
     if (el.tagName === 'BUTTON' || (el.tagName === 'INPUT' && el.type === 'checkbox' && el.dataset.a)) e.preventDefault();
     const fn = A[el.dataset.a];

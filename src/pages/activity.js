@@ -1,13 +1,12 @@
 /* ---------- ACTIVITY ---------- */
-import { dayBucket, esc } from '../core/utils.js';
-import { D, S, canSee, proj } from '../core/store.js';
+import { dayBucket } from '../core/utils.js';
+import { D, S, proj } from '../core/store.js';
 import { empty } from '../ui/helpers.js';
 import { actHtml } from '../components/task-list.js';
 
 export function pageActivity() {
   const f = S.ui.actFilter || 'all';
-  const who = S.ui.actWho || 'all';
-  let as = D().activity.filter(a => !a.project || canSee(proj(a.project)));
+  let as = D().activity.filter(a => !a.project || proj(a.project));
   if (f !== 'all')
     as = as.filter(a =>
       f === 'comments'
@@ -18,7 +17,6 @@ export function pageActivity() {
             ? a.verb.includes('project')
             : true,
     );
-  if (who !== 'all') as = as.filter(a => a.by === who);
   const b = {};
   as.forEach(a => (b[dayBucket(a.at)] ||= []).push(a));
   return `<div class="page" style="max-width:820px">
@@ -30,10 +28,7 @@ export function pageActivity() {
       ['projects', 'Projects'],
     ]
       .map(([k, n]) => `<button class="${f === k ? 'on' : ''}" data-a="set" data-k="actFilter" data-v="${k}">${n}</button>`)
-      .join('')}</div>
-    <select class="select" style="height:26px;width:auto;font-size:12px" data-in="actWho" aria-label="Filter by person"><option value="all">Everyone</option>${D()
-      .members.map(m => `<option value="${m.id}" ${who === m.id ? 'selected' : ''}>${esc(m.name)}</option>`)
-      .join('')}</select></div>
+      .join('')}</div></div>
     ${
       as.length
         ? Object.entries(b)

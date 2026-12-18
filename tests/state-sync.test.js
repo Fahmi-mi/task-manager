@@ -387,7 +387,7 @@ test('UI & store work with zero seed data, Task Manager branding, normal login o
     assert.match(pageProjects(), /Personal/);
 
     // Every project view tab renders cleanly on the newly created project
-    const p2 = createProject({ name: 'Work', desc: 'Work project', icon: 'code', color: 'blue', team: '', lead: 'm1', due: '2026-12-31' }, 'software');
+    const p2 = createProject({ name: 'Work', desc: 'Work project', icon: 'code', color: 'blue', due: '2026-12-31' }, 'software');
     assert.ok(p2.id);
     for (const [tab] of PTABS) {
       store.S.ui.params = { id: p2.id, tab };

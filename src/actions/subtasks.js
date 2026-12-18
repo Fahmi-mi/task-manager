@@ -63,7 +63,6 @@ A.promoteSub = el => {
         title: s.title,
         project: t.project,
         status: s.done ? 'done' : 'todo',
-        assignee: s.assignee || t.assignee,
         priority: t.priority,
         due: s.due || null,
         labels: [...t.labels],

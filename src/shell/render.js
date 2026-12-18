@@ -2,7 +2,7 @@
    SHELL: render loop, router, sidebar, topbar, skeletons, filter engine
    ===================================================================== */
 import { $, $$ } from '../core/utils.js';
-import { D, S, mem, proj, team } from '../core/store.js';
+import { D, S, proj } from '../core/store.js';
 import { applyPrefs } from '../core/theme.js';
 import { enhanceSelects, selectMenu } from '../ui/select.js';
 import { renderShell } from './layout.js';
@@ -24,10 +24,6 @@ export const ROUTE_NAMES = {
   tasks: 'Tasks',
   calendar: 'Calendar',
   timeline: 'Timeline',
-  members: 'Members',
-  member: 'Member',
-  teams: 'Teams',
-  team: 'Team',
   activity: 'Activity',
   settings: 'Settings',
   archive: 'Archive',
@@ -44,9 +40,7 @@ export const ROUTE_ICONS = {
   tasks: 'list-checks',
   calendar: 'calendar',
   timeline: 'chart-gantt',
-  members: 'users',
   activity: 'activity',
-  teams: 'users',
   settings: 'settings',
   archive: 'archive',
 };
@@ -107,8 +101,6 @@ export function pageTitle() {
   if (u.auth) return 'Task Manager';
   let t = ROUTE_NAMES[u.route] || 'Not found';
   if (u.route === 'project' && proj(u.params.id)) t = `${(PTABS.find(x => x[0] === u.params.tab) || [0, 'Saved view'])[1]} · ${proj(u.params.id).name}`;
-  if (u.route === 'member' && mem(u.params.id)) t = mem(u.params.id).name;
-  if (u.route === 'team' && team(u.params.id)) t = team(u.params.id).name;
   return `${t} · ${D().ws.name}`;
 }
 /* Anything clickable is keyboard-reachable: non-native [data-a] controls get a role and a tab stop. */

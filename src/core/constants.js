@@ -61,4 +61,3 @@ export const PICONS = [
   'folder',
   'sparkles',
 ];
-export const ROLES = ['Owner', 'Admin', 'Member', 'Guest'];
