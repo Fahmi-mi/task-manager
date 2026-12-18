@@ -3,8 +3,24 @@
    ===================================================================== */
 import { $, $$, TODAY, addD, dOff, esc, fmtDate, iso, parse, uid } from '../core/utils.js';
 import { PR, PSTAT, ST } from '../core/constants.js';
-import { seed } from '../data/seed.js';
-import { D, DEFAULT_PREFS, S, allTasks, canSee, commentsOf, logAct, me, mem, proj, save, task, tasksOf, visibleProjects } from '../core/store.js';
+import {
+  D,
+  S,
+  allTasks,
+  canSee,
+  clearLocalCache,
+  commentsOf,
+  loadRemote,
+  logAct,
+  me,
+  mem,
+  proj,
+  resetStore,
+  save,
+  task,
+  tasksOf,
+  visibleProjects,
+} from '../core/store.js';
 import { fileType, fsize } from '../ui/helpers.js';
 import { effectiveDark } from '../core/theme.js';
 import { mutate, toast } from '../ui/toast.js';
@@ -25,8 +41,13 @@ export function nextKey(p) {
   p.seq = (p.seq || 200) + 1;
   return p.key + '-' + p.seq;
 }
+export function ensureProject(pid) {
+  const existing = (pid && proj(pid)) || visibleProjects().find(canSee);
+  if (existing) return existing;
+  return createProject({ name: 'Personal', desc: 'Personal tasks', icon: 'folder', color: 'indigo', team: '', lead: D().me, due: dOff(30) }, 'blank');
+}
 export function createTask(f) {
-  const p = proj(f.project) || visibleProjects().find(canSee);
+  const p = ensureProject(f.project);
   const maxO = Math.max(0, ...D().tasks.map(t => t.order));
   const t = Object.assign(
     {
@@ -173,6 +194,7 @@ A.go = el => {
   S.ui.palette = null;
   const tabOnly = r === 'project' && S.ui.route === 'project' && S.ui.params.id === p.id;
   go(r, p, { tab: tabOnly });
+  if (r === 'settings' && (p.sec === 'sessions' || (!p.sec && S.ui.settings === 'sessions'))) loadSessions();
 };
 A.back = () => {
   const h = S.ui.history.pop();
@@ -452,17 +474,9 @@ A.copyLink = el => {
   S.ui.pop = null;
   render();
   const d = el.dataset;
-  const path =
-    d.id && task(d.id)
-      ? `task/${task(d.id).key}`
-      : d.pid
-        ? `project/${proj(d.pid).key.toLowerCase()}`
-        : d.fid
-          ? `file/${d.fid}`
-          : d.id && proj(d.id)
-            ? `project/${proj(d.id).key.toLowerCase()}`
-            : '';
-  copy(`https://gr8rstudio.com/${D().ws.url}/${path}`);
+  const base = typeof location !== 'undefined' ? location.origin : '';
+  const hash = d.id && task(d.id) ? `#tasks` : d.pid ? `#project` : d.fid ? `#projects` : d.id && proj(d.id) ? `#project` : '';
+  copy(`${base}/${hash}`);
 };
 A.copyText = el => copy(el.dataset.text, 'Copied to clipboard');
 A.copyEmail = el => {
@@ -543,16 +557,13 @@ A.editTask = el => {
 };
 A.newTask = el => {
   const d = el?.dataset || {};
-  const pid =
-    d.project ||
-    curProjectId() ||
-    projectFromKey(S.ui.composer?.ctx) ||
-    (S.ui.drawer && task(S.ui.drawer)?.project) ||
-    visibleProjects().find(p => canSee(p) && p.status !== 'complete')?.id;
+  const firstP = visibleProjects().find(p => canSee(p) && p.status !== 'complete');
+  const pid = d.project || curProjectId() || projectFromKey(S.ui.composer?.ctx) || (S.ui.drawer && task(S.ui.drawer)?.project) || firstP?.id || null;
+  const resolved = pid ? proj(pid) : null;
   S.ui.form = {
     title: '',
     desc: '',
-    project: canSee(proj(pid)) ? pid : 'p1',
+    project: resolved && canSee(resolved) ? resolved.id : firstP?.id || null,
     status: 'todo',
     assignee: d.assignee || D().me,
     priority: 'medium',
@@ -662,7 +673,7 @@ A.submitTask = () => {
   S.ui.modals.pop();
   fxSet({ added: t.id });
   render();
-  toast(`Created ${t.key} in ${proj(t.project).name}`, { action: 'Open', onAction: () => A.openTask({ dataset: { id: t.id } }) });
+  toast(`Created ${t.key} in ${proj(t.project)?.name || 'Personal'}`, { action: 'Open', onAction: () => A.openTask({ dataset: { id: t.id } }) });
 };
 
 /* inline composer */
@@ -687,7 +698,7 @@ A.commitComposer = () => {
     return;
   }
   const f = { title: v, ...c.gb };
-  f.project = f.project || projectFromKey(c.ctx) || curProjectId() || 'p1';
+  f.project = f.project || projectFromKey(c.ctx) || curProjectId() || visibleProjects()[0]?.id || null;
   if (c.ctx === 'mytasks') f.assignee = D().me;
   mutate(() => createTask(f));
   setTimeout(() => $('#composer-in')?.focus(), 0);
@@ -797,39 +808,40 @@ A.previewFile = el => {
   S.ui.pop = null;
   if (f) openModal({ type: 'filePreview', file: f, tid: f.task });
 };
+const MAX_INLINE_FILE_BYTES = 512 * 1024;
 export function handleFiles(files, ctx) {
   if (!files || !files.length) return;
-  if (S.ui.offline) {
-    toast("Upload failed — you're offline.", { kind: 'err', action: 'Try again', onAction: () => {} });
-    return;
-  }
-  S.ui.uploads = S.ui.uploads || [];
   [...files].forEach(file => {
-    const up = { id: uid('u'), name: file.name, size: fsize(file.size), project: ctx.project, task: ctx.task, pct: 0 };
-    S.ui.uploads.push(up);
-    const iv = setInterval(() => {
-      up.pct = Math.min(100, up.pct + 9 + Math.round(Math.random() * 22));
-      const bar = document.getElementById('upbar-' + up.id),
-        pc = document.getElementById('upct-' + up.id);
-      if (bar) bar.style.setProperty('--p', up.pct / 100);
-      if (pc) pc.textContent = up.pct + '%';
-      if (up.pct >= 100) {
-        clearInterval(iv);
-        S.ui.uploads = S.ui.uploads.filter(x => x !== up);
-        const rec = { id: uid('f'), name: up.name, type: fileType(up.name), size: up.size, by: D().me, at: Date.now() };
-        D().files.unshift({ ...rec, project: up.project, task: up.task || null });
-        if (up.task) {
-          const t = task(up.task);
-          t.attachments.push(rec);
-          logAct('added a file to', t, up.name);
+    if (file.size > MAX_INLINE_FILE_BYTES) {
+      toast(`${file.name} exceeds 512 KB limit`, { kind: 'err' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rec = {
+        id: uid('f'),
+        name: file.name,
+        type: fileType(file.name),
+        size: fsize(file.size),
+        by: D().me,
+        at: Date.now(),
+        dataUrl: typeof reader.result === 'string' ? reader.result : '',
+      };
+      mutate(() => {
+        D().files.unshift({ ...rec, project: ctx.project, task: ctx.task || null });
+        if (ctx.task) {
+          const t = task(ctx.task);
+          if (t) {
+            t.attachments.push(rec);
+            logAct('added a file to', t, file.name);
+          }
         }
-        save();
-        render();
-        toast(`Uploaded ${up.name}`);
-      }
-    }, 220);
+      });
+      toast(`Uploaded ${file.name}`);
+    };
+    reader.onerror = () => toast(`Failed to read ${file.name}`, { kind: 'err' });
+    reader.readAsDataURL(file);
   });
-  render();
 }
 IN.uploadFiles = el => {
   handleFiles(el.files, { project: el.dataset.project, task: el.dataset.task });
@@ -1211,7 +1223,7 @@ A.clearProjFilters = () => {
   render();
 };
 A.newProject = () => {
-  S.ui.pform = { name: '', desc: '', icon: 'folder', color: 'indigo', team: me().team, lead: D().me, due: dOff(30), tmpl: 'blank' };
+  S.ui.pform = { name: '', desc: '', icon: 'folder', color: 'indigo', team: me()?.team || '', lead: D().me, due: dOff(30), tmpl: 'blank' };
   S.ui.errors = {};
   S.ui.pop = null;
   openModal({ type: 'project' });
@@ -1550,7 +1562,7 @@ A.submitInvite = () => {
     toast(`${list.length} invitation${list.length > 1 ? 's' : ''} sent`);
   });
 };
-A.copyInviteLink = () => copy(`https://gr8rstudio.com/join/${D().ws.url}-7f3k2`, 'Invite link copied');
+A.copyInviteLink = () => copy(typeof location !== 'undefined' ? location.origin : '', 'Link copied');
 A.resendInvite = el => {
   S.ui.pop = null;
   render();
@@ -1736,7 +1748,7 @@ A.setSearch = el => {
   $('#search-page-q')?.focus();
 };
 
-/* workspace, account, prototype controls */
+/* workspace & account controls */
 A.switchWs = el => {
   const w = D().workspaces.find(x => x.id === el.dataset.v);
   S.ui.pop = null;
@@ -1747,17 +1759,37 @@ A.switchWs = el => {
 };
 A.newWorkspace = () => {
   S.ui.pop = null;
-  S.ui.auth = 'onboarding';
-  S.ui.onb = 1;
-  S.ui.onbData.ws = '';
-  S.ui.onbData.url = '';
-  render();
+  openModal({
+    type: 'prompt',
+    title: 'Create workspace',
+    label: 'Workspace name',
+    value: '',
+    ok: 'Create',
+    run: name => {
+      if (!name) return;
+      const c = ['#2F2E2A', '#5A67D8', '#23918A', '#C54B78'][D().workspaces.length % 4];
+      mutate(() => {
+        D().workspaces.push({ id: uid('w'), name, c, plan: 'Personal', brand: false });
+        D().ws = { name, url: name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'workspace', c, brand: false };
+      });
+      go('home');
+      toast(`Created workspace “${name}”`);
+    },
+  });
 };
-A.signOut = () => {
+A.signOut = async () => {
   S.ui.pop = null;
   S.ui.palette = null;
   S.ui.drawer = null;
   S.ui.modals = [];
+  try {
+    await fetch('/api/auth/logout', { method: 'POST' });
+  } catch {
+    /* ignore network error on sign out */
+  }
+  clearLocalCache();
+  resetStore({});
+  S.ui.authUser = null;
   S.ui.auth = 'login';
   S.ui.errors = {};
   render();
@@ -1767,77 +1799,7 @@ A.shortcuts = () => {
   S.ui.palette = null;
   openModal({ type: 'shortcuts' });
 };
-A.startOnboarding = () => {
-  S.ui.pop = null;
-  S.ui.auth = 'onboarding';
-  S.ui.onb = 0;
-  render();
-};
-A.toggleOffline = () => {
-  S.ui.offline = !S.ui.offline;
-  S.ui.pop = null;
-  render();
-  toast(S.ui.offline ? 'Offline mode on — edits will fail to save' : 'Back online', { kind: S.ui.offline ? 'err' : 'ok' });
-};
-A.retryOnline = el => {
-  el.classList.add('is-loading');
-  setTimeout(() => {
-    S.ui.offline = false;
-    render();
-    toast('Reconnected. All changes are synced.');
-  }, 700);
-};
-A.resetDemo = () => {
-  S.ui.pop = null;
-  confirmDlg({
-    title: 'Reset demo data?',
-    body: 'All projects, tasks, and settings in this browser go back to the original sample workspace.',
-    ok: 'Reset data',
-    danger: true,
-    icon: 'rotate-ccw',
-    run: () => {
-      S.data = seed();
-      S.views = {};
-      S.prefs = { ...DEFAULT_PREFS, theme: S.prefs.theme };
-      S.ui.drawer = null;
-      save();
-      go('home');
-      toast('Demo data restored');
-    },
-  });
-};
 A.toastInfo = el => toast(el.dataset.msg, { kind: 'info' });
-A.demoToast = el => {
-  const v = el.dataset.v;
-  if (v === 'err') toast("Your changes couldn't be saved.", { kind: 'err', action: 'Try again', onAction: () => toast('Saved') });
-  else if (v === 'retry') {
-    toast('Retrying…', { kind: 'info', ms: 1200 });
-    setTimeout(() => toast('Loaded successfully'), 1300);
-  } else toast('Moved “Create homepage wireframes” to Review', { action: 'Undo', onAction: () => toast('Undone', { kind: 'info' }) });
-};
-A.demoConfirm = () =>
-  confirmDlg({
-    title: 'Archive Marketing Website?',
-    body: 'The project will be hidden from the sidebar. You can restore it any time.',
-    ok: 'Archive project',
-    icon: 'archive',
-    run: () => toast('This was a preview — nothing was archived', { kind: 'info' }),
-  });
-A.demoLoad = el => {
-  el.classList.add('is-loading');
-  setTimeout(() => {
-    el.classList.remove('is-loading');
-    toast('Loaded');
-  }, 1400);
-};
-A.reloadPage = () => {
-  S.ui.loading = true;
-  render();
-  setTimeout(() => {
-    S.ui.loading = false;
-    render();
-  }, 1400);
-};
 
 /* modals */
 A.closeModal = () => closeModal();
@@ -1891,45 +1853,36 @@ A.wsColor = el => {
 };
 A.saveWorkspace = () => {
   const n = $('#ws-name').value.trim();
-  const u = $('#ws-url')
-    .value.trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-');
   if (!n) {
     toast("Workspace name can't be empty", { kind: 'err' });
     return;
   }
-  loadingBtn('ws-save', 600, () => {
-    if (
-      mutate(() => {
-        const old = D().ws.name;
-        D().ws.name = n;
-        D().ws.url = u || D().ws.url;
-        const w = D().workspaces.find(x => x.name === old);
-        if (w) w.name = n;
-      })
-    )
-      toast('Workspace settings saved');
-  });
+  if (
+    mutate(() => {
+      const old = D().ws.name;
+      D().ws.name = n;
+      const w = D().workspaces.find(x => x.name === old);
+      if (w) w.name = n;
+    })
+  )
+    toast('Workspace settings saved');
 };
 A.delWorkspace = () =>
   confirmDlg({
-    title: `Delete ${D().ws.name}?`,
-    body: 'Every project, task, file, and comment in this workspace will be permanently deleted for all members.',
-    ok: 'Delete workspace',
+    title: `Clear ${D().ws.name}?`,
+    body: 'Every project, task, file, and comment in this workspace will be permanently deleted.',
+    ok: 'Clear workspace',
     danger: true,
     typeName: D().ws.name,
     run: () => {
-      S.data = seed();
-      S.views = {};
+      resetStore(S.ui.authUser || {});
       save();
-      S.ui.auth = 'login';
-      render();
-      toast('Workspace deleted. Demo data was restored for this prototype.', { kind: 'info', ms: 5000 });
+      go('home');
+      toast('Workspace cleared');
     },
   });
 A.avColor = el => {
-  me().c = el.dataset.v;
+  if (me()) me().c = el.dataset.v;
   save();
   render();
 };
@@ -1942,17 +1895,17 @@ A.saveProfile = () => {
   }
   S.ui.errors.pname2 = null;
   const tt = $('#pf-title').value.trim();
-  loadingBtn('pf-save', 600, () => {
-    if (
-      mutate(() => {
-        S.prefs.name = n;
-        S.prefs.title = tt;
+  if (
+    mutate(() => {
+      S.prefs.name = n;
+      S.prefs.title = tt;
+      if (me()) {
         me().name = n;
         me().title = tt;
-      })
-    )
-      toast('Profile updated');
-  });
+      }
+    })
+  )
+    toast('Profile updated');
 };
 IN.pwStrength = el => {
   S.ui.pwNew = el.value;
@@ -1962,7 +1915,7 @@ IN.pwStrength = el => {
   if (m) m.replaceWith(tmp.firstElementChild || document.createTextNode(''));
   else if (tmp.firstElementChild) el.after(tmp.firstElementChild);
 };
-A.savePassword = () => {
+A.savePassword = async () => {
   const e = (S.ui.errors = {});
   const cur = $('#pw-cur').value,
     nw = $('#pw-new').value,
@@ -1975,18 +1928,50 @@ A.savePassword = () => {
     render();
     return;
   }
-  loadingBtn('pw-save', 800, () => {
+  const b = document.getElementById('pw-save');
+  if (b) b.classList.add('is-loading');
+  try {
+    const res = await fetch('/api/auth/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword: cur, newPassword: nw }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      S.ui.errors[body.field || 'pwCur'] = body.error || 'Failed to update password';
+      render();
+      return;
+    }
     S.ui.pwDone = true;
     S.ui.pwNew = '';
     render();
     toast('Password updated');
-  });
+  } catch {
+    toast('Network error while updating password', { kind: 'err' });
+    render();
+  }
 };
-A.revokeSession = el => {
-  mutate(() => {
-    D().sessions = D().sessions.filter(s => s.id !== el.dataset.id);
-  });
-  toast('Session signed out');
+export async function loadSessions() {
+  try {
+    const res = await fetch('/api/auth/sessions');
+    if (!res.ok) return;
+    const body = await res.json();
+    S.ui.sessions = body.sessions || [];
+    if (S.ui.route === 'settings' && (S.ui.params.sec || S.ui.settings) === 'sessions') render();
+  } catch {
+    /* ignore */
+  }
+}
+A.revokeSession = async el => {
+  try {
+    const res = await fetch(`/api/auth/sessions?id=${encodeURIComponent(el.dataset.id)}`, { method: 'DELETE' });
+    if (res.ok) {
+      await loadSessions();
+      toast('Session signed out');
+    }
+  } catch {
+    toast('Failed to sign out session', { kind: 'err' });
+  }
 };
 A.revokeAll = () =>
   confirmDlg({
@@ -1995,74 +1980,63 @@ A.revokeAll = () =>
     ok: 'Sign out others',
     danger: true,
     icon: 'log-out',
-    run: () => {
-      mutate(() => {
-        D().sessions = D().sessions.filter(s => s.cur);
-      });
-      toast('Signed out of other sessions');
+    run: async () => {
+      try {
+        const res = await fetch('/api/auth/sessions', { method: 'DELETE' });
+        if (res.ok) {
+          await loadSessions();
+          toast('Signed out of other sessions');
+        }
+      } catch {
+        toast('Failed to sign out other sessions', { kind: 'err' });
+      }
     },
   });
-A.setup2fa = () => {
-  S.ui.tfaSetup = true;
+
+/* auth */
+export const EMAIL_RE = /^\S+@\S+\.\S+$/;
+async function finishAuth(user, msg) {
+  S.ui.authUser = user;
+  S.ui.authApiMissing = false;
+  S.ui.auth = null;
   S.ui.errors = {};
-  render();
-};
-A.cancel2fa = () => {
-  S.ui.tfaSetup = false;
-  render();
-};
-A.verify2fa = () => {
-  const v = $('#tfa-code').value.trim();
-  if (!/^\d{6}$/.test(v)) {
-    S.ui.errors.tfa = 'Enter the 6-digit code from your app';
+  S.ui.pwNew = '';
+  await loadRemote(user);
+  go(S.prefs.home || 'home');
+  toast(msg);
+}
+A.doSetup = async () => {
+  const e = (S.ui.errors = {});
+  const nm = ($('#s-name')?.value || '').trim(),
+    em = ($('#s-email')?.value || '').trim().toLowerCase(),
+    pw = $('#s-pw')?.value || '';
+  S.ui.af = { name: nm, email: em };
+  if (!nm) e.name = 'Enter your name';
+  if (!EMAIL_RE.test(em)) e.email = 'Enter a valid email address';
+  if (pw.length < 10 || !/[0-9\W]/.test(pw)) e.pw = 'Use at least 10 characters, including a number or symbol';
+  if (Object.keys(e).length) {
     render();
     return;
   }
-  S.ui.errors = {};
-  mutate(() => {
-    D().tfa = true;
-    S.ui.tfaSetup = false;
-  });
-  toast('Two-factor authentication enabled');
-};
-A.disable2fa = () =>
-  confirmDlg({
-    title: 'Turn off two-factor authentication?',
-    body: 'Your account will be protected by your password only.',
-    ok: 'Turn off',
-    danger: true,
-    icon: 'shield-off',
-    run: () => {
-      mutate(() => {
-        D().tfa = false;
-      });
-      toast('Two-factor authentication turned off');
-    },
-  });
-A.changePlan = el => {
-  const v = el.dataset.v;
-  const price = { Free: 0, Team: 12, Business: 24 }[v];
-  confirmDlg({
-    title: `${v === 'Free' ? 'Downgrade' : 'Upgrade'} to ${v}?`,
-    body: `${D().members.length} members × $${price}/month = <b>$${D().members.length * price}/month</b>, prorated from today and billed to Visa ending 4242.`,
-    ok: v === 'Free' ? 'Downgrade' : `Upgrade to ${v}`,
-    icon: 'gem',
-    run: () => {
-      mutate(() => {
-        D().plan = v;
-      });
-      toast(`You're now on the ${v} plan`);
-    },
-  });
-};
-
-/* auth */
-A.auth = el => {
-  S.ui.auth = el.dataset.v;
-  S.ui.errors = {};
-  S.ui.pwNew = '';
-  render();
-  setTimeout(() => $('.auth input')?.focus(), 20);
+  const b = document.getElementById('setup-btn');
+  if (b) b.classList.add('is-loading');
+  try {
+    const res = await fetch('/api/auth/setup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: nm, email: em, password: pw }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      S.ui.errors[body.field || 'setup'] = body.error || 'Could not create account';
+      render();
+      return;
+    }
+    await finishAuth(body.user, `Welcome, ${body.user.name}`);
+  } catch {
+    S.ui.errors.setup = 'Could not reach auth server';
+    render();
+  }
 };
 A.toggleShowPw = () => {
   const v = $('#l-pw')?.value;
@@ -2074,220 +2048,38 @@ A.toggleShowPw = () => {
     i.focus();
   }
 };
-export const EMAIL_RE = /^\S+@\S+\.\S+$/;
-export function enterApp(msg) {
-  S.ui.auth = null;
-  S.ui.errors = {};
-  go(S.prefs.home || 'home');
-  toast(msg);
-}
-A.doLogin = () => {
+A.doLogin = async () => {
   const e = (S.ui.errors = {});
-  const em = $('#l-email').value.trim(),
-    pw = $('#l-pw').value;
-  S.ui.af.email = em;
+  const em = ($('#l-email')?.value || '').trim().toLowerCase(),
+    pw = $('#l-pw')?.value || '';
+  const rem = $('#l-rem')?.checked !== false;
+  S.ui.af = { ...(S.ui.af || {}), email: em };
   if (!em) e.email = 'Enter your email address';
-  else if (!EMAIL_RE.test(em)) e.email = 'Enter a valid email, like name@company.com';
+  else if (!EMAIL_RE.test(em)) e.email = 'Enter a valid email address';
   if (!pw) e.pw = 'Enter your password';
   if (Object.keys(e).length) {
     render();
     (e.email ? $('#l-email') : $('#l-pw'))?.focus();
-    if (!e.email) $('#l-pw').value = pw;
+    if (!e.email && $('#l-pw')) $('#l-pw').value = pw;
     return;
   }
-  loadingBtn('login-btn', 750, () => enterApp(`Signed in as ${em}`));
-};
-A.socialAuth = el => {
-  el.classList.add('is-loading');
-  setTimeout(() => enterApp(`Signed in with ${el.dataset.v}`), 800);
-};
-A.doSignup = () => {
-  const e = (S.ui.errors = {});
-  const nm = $('#s-name').value.trim(),
-    em = $('#s-email').value.trim(),
-    pw = $('#s-pw').value;
-  S.ui.af.name = nm;
-  S.ui.af.email = em;
-  if (!nm) e.name = 'Enter your name';
-  if (!EMAIL_RE.test(em)) e.email = 'Enter a valid work email';
-  if (pw.length < 10 || !/[0-9\W]/.test(pw)) e.pw = 'Use at least 10 characters, including a number or symbol';
-  if (Object.keys(e).length) {
-    render();
-    $('#s-email').value = em;
-    return;
-  }
-  loadingBtn('signup-btn', 800, () => {
-    S.ui.auth = 'verify';
-    startResend();
-    render();
-  });
-};
-export function startResend() {
-  S.ui.resendT = 30;
-  clearInterval(startResend._i);
-  startResend._i = setInterval(() => {
-    S.ui.resendT--;
-    const el = $('#resend-t');
-    if (el) el.textContent = S.ui.resendT;
-    if (S.ui.resendT <= 0) {
-      clearInterval(startResend._i);
-      if (S.ui.auth === 'verify') render();
-    }
-  }, 1000);
-}
-A.resend = el => {
-  if (el.dataset.v === 'verify') {
-    startResend();
-    render();
-    toast(`Verification email sent to ${S.ui.af.email}`);
-  } else toast(`Reset link sent to ${S.ui.af.email}`);
-};
-A.verified = () => {
-  S.ui.auth = 'onboarding';
-  S.ui.onb = 0;
-  S.ui.onbData.ws = '';
-  S.ui.onbData.url = '';
-  render();
-};
-A.doForgot = () => {
-  const em = $('#f-email').value.trim();
-  S.ui.af.email = em;
-  S.ui.errors = {};
-  if (!EMAIL_RE.test(em)) {
-    S.ui.errors.email = 'Enter the email you use to sign in';
-    render();
-    return;
-  }
-  loadingBtn('forgot-btn', 700, () => {
-    S.ui.auth = 'forgot-sent';
-    render();
-  });
-};
-A.doReset = () => {
-  const a = $('#r-pw').value,
-    b = $('#r-pw2').value;
-  const e = (S.ui.errors = {});
-  if (a.length < 10 || !/[0-9\W]/.test(a)) e.pw = 'Use at least 10 characters, including a number or symbol';
-  if (a !== b) e.pw2 = "Passwords don't match";
-  if (Object.keys(e).length) {
-    render();
-    return;
-  }
-  loadingBtn('reset-btn', 700, () => {
-    S.ui.auth = 'reset-done';
-    S.ui.pwNew = '';
-    render();
-  });
-};
-
-/* onboarding */
-A.onbSet = el => {
-  S.ui.onbData[el.dataset.k] = el.dataset.v;
-  if (el.dataset.k === 'tmpl') {
-    const t = TEMPLATES.find(x => x.id === el.dataset.v);
-    if (t && !S.ui.onbData.projTouched) S.ui.onbData.proj = t.name === 'Website' ? 'Website Launch' : t.name;
-  }
-  render();
-};
-IN.onbWs = el => {
-  const o = S.ui.onbData;
-  o.ws = el.value;
-  if (!o.urlTouched)
-    o.url = el.value
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
-  if (S.ui.errors.ws && el.value.trim()) S.ui.errors.ws = null;
-  render();
-};
-IN.onbUrl = el => {
-  S.ui.onbData.url = el.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
-  S.ui.onbData.urlTouched = true;
-  render();
-};
-IN.onbProj = el => {
-  S.ui.onbData.proj = el.value;
-  S.ui.onbData.projTouched = true;
-};
-IN.onbInv = el => {
-  const a = (S.ui.onbData.invites || '').split(',');
-  a[+el.dataset.i] = el.value.trim();
-  S.ui.onbData.invites = a.join(',');
-};
-A.onbBack = () => {
-  S.ui.onb = Math.max(0, S.ui.onb - 1);
-  render();
-};
-A.onbNext = el => {
-  const o = S.ui.onbData;
-  if (S.ui.onb === 1 && !o.ws.trim()) {
-    S.ui.errors.ws = 'Name your workspace to continue';
-    render();
-    $('#o-ws')?.focus();
-    return;
-  }
-  if (S.ui.onb === 3 && !o.proj.trim()) {
-    toast('Give your project a name', { kind: 'err' });
-    return;
-  }
-  if (S.ui.onb === 4 && el.dataset.skip) o.invites = '';
-  if (S.ui.onb === 4 && !el.dataset.skip) {
-    const bad = (o.invites || '').split(',').filter(x => x && !EMAIL_RE.test(x));
-    if (bad.length) {
-      toast(`${bad[0]} isn't a valid email address`, { kind: 'err' });
+  const b = document.getElementById('login-btn');
+  if (b) b.classList.add('is-loading');
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: em, password: pw, remember: rem }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      S.ui.errors[body.field || 'login'] = body.error || 'Invalid email or password';
+      render();
       return;
     }
+    await finishAuth(body.user, `Signed in as ${body.user.email}`);
+  } catch {
+    S.ui.errors.login = 'Could not reach auth server';
+    render();
   }
-  S.ui.onb++;
-  render();
-  setTimeout(() => $('.auth input')?.focus(), 20);
-};
-A.onbExit = () => {
-  S.ui.auth = null;
-  render();
-};
-A.onbFinish = () => {
-  const o = S.ui.onbData;
-  let p;
-  mutate(() => {
-    if (o.ws.trim()) {
-      const c = ['#2F2E2A', '#5A67D8', '#23918A', '#C54B78'][D().workspaces.length % 4];
-      D().ws = { name: o.ws.trim(), url: o.url || 'workspace', c };
-      if (!D().workspaces.some(w => w.name === D().ws.name)) D().workspaces.push({ id: uid('w'), name: D().ws.name, c, plan: 'Free' });
-    }
-    S.prefs.defaultTab = { kanban: 'board', list: 'list', timeline: 'timeline', table: 'table' }[o.team] || 'board';
-    const tm = TEMPLATES.find(t => t.id === o.tmpl) || TEMPLATES[2];
-    p = createProject(
-      {
-        name: o.proj.trim() || tm.name,
-        icon: tm.icon === 'file' ? 'folder' : tm.icon,
-        color: 'indigo',
-        team: me().team,
-        lead: D().me,
-        desc: `Created during setup from the ${tm.name} template.`,
-      },
-      tm.id,
-    );
-    (o.invites || '')
-      .split(',')
-      .filter(x => EMAIL_RE.test(x))
-      .forEach(e =>
-        D().members.push({
-          id: uid('m'),
-          name: e.split('@')[0].replace(/\b\w/g, c => c.toUpperCase()),
-          email: e,
-          role: 'Member',
-          team: me().team,
-          title: 'Member',
-          c: '#6B7280',
-          status: 'invited',
-          last: null,
-          tz: '—',
-        }),
-      );
-  });
-  S.ui.auth = null;
-  go('project', { id: p.id, tab: S.prefs.defaultTab });
-  toast(`Welcome to ${D().ws.name}`);
 };

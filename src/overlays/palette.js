@@ -2,7 +2,7 @@
 import { MOD, clamp, esc } from '../core/utils.js';
 import { LOGO, ic, wsLogo } from '../core/icons.js';
 import { PSTAT } from '../core/constants.js';
-import { D, S, allTasks, pColor, proj, save, task } from '../core/store.js';
+import { D, S, allTasks, pColor, proj, save, task, visibleProjects } from '../core/store.js';
 import { FT, av, hl, stIcon } from '../ui/helpers.js';
 import { effectiveDark } from '../core/theme.js';
 import { go, render } from '../shell/render.js';
@@ -109,19 +109,23 @@ export function paletteItems() {
         },
       })),
     });
+    const firstP = visibleProjects()[0];
+    const firstSv = D().savedViews[0];
     groups.push({
       name: 'Suggested',
       items: [
         { icon: 'clock-alert', name: 'Overdue tasks', run: () => A.goTasks({ dataset: { f: 'overdue' } }) },
         { icon: 'user', name: 'Tasks assigned to me', run: () => go('mytasks') },
-        {
-          icon: 'signal-high',
-          name: 'High priority in Website Redesign',
-          run: () => {
-            go('project', { id: 'p1', tab: 'v:v1' });
-          },
-        },
-        { icon: 'paperclip', name: 'Files in Website Redesign', run: () => go('project', { id: 'p1', tab: 'files' }) },
+        ...(firstSv
+          ? [
+              {
+                icon: 'signal-high',
+                name: firstSv.name,
+                run: () => go('project', { id: firstSv.project, tab: 'v:' + firstSv.id }),
+              },
+            ]
+          : []),
+        ...(firstP ? [{ icon: 'paperclip', name: `Files in ${firstP.name}`, run: () => go('project', { id: firstP.id, tab: 'files' }) }] : []),
       ],
     });
     return groups;

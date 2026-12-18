@@ -1,9 +1,8 @@
 /* ---------- store ---------- */
 import { TODAY, diffD, iso, parse, uid } from './utils.js';
-import { PCOLORS, TEAMS_SEED } from './constants.js';
-import { seed } from '../data/seed.js';
+import { PCOLORS } from './constants.js';
 
-export const STORE_KEY = 'gr8r.v2';
+export const STORE_KEY = 'taskmanager.v1';
 export const DEFAULT_PREFS = {
   theme: 'system',
   accent: 'indigo',
@@ -11,43 +10,80 @@ export const DEFAULT_PREFS = {
   density: 'comfortable',
   weekStart: 1,
   dateFmt: 'MMM d',
-  lang: 'English (US)',
-  tz: '(GMT-07:00) Pacific Time',
+  tz: '(GMT+07:00) Jakarta',
   motion: 'system',
   home: 'home',
   openTasks: 'drawer',
-  name: 'Tanjim Islam',
-  title: 'Head of Product',
+  name: 'Owner',
+  title: '',
 };
+
+export function emptyState(user = {}) {
+  const name = user.name || 'Owner';
+  const email = user.email || '';
+  return {
+    ws: { name: 'Task Manager', url: 'personal', c: '#1D1C1A', brand: true },
+    workspaces: [{ id: 'w1', name: 'Task Manager', c: '#1D1C1A', plan: 'Personal', brand: true }],
+    me: 'm1',
+    members: [
+      {
+        id: 'm1',
+        name,
+        email,
+        role: 'Owner',
+        team: '',
+        title: '',
+        c: '#5A67D8',
+        status: 'active',
+        last: 0,
+        tz: '',
+      },
+    ],
+    teams: [],
+    projects: [],
+    tasks: [],
+    comments: [],
+    activity: [],
+    notifs: [],
+    files: [],
+    events: [],
+    projOrder: [],
+    savedViews: [],
+    recentSearches: [],
+    notifPrefs: {},
+  };
+}
+
 export function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const j = JSON.parse(raw);
-      if (j && j.data && j.data.tasks) return j;
+      if (j && j.data && Array.isArray(j.data.tasks)) return j;
     }
   } catch {
-    /* storage blocked or corrupt: start from seed data */
+    /* storage blocked or corrupt: start empty */
   }
   return null;
 }
+
 export const saved = load();
 export const S = {
-  data: saved?.data || seed(),
+  data: saved?.data || emptyState(),
   prefs: Object.assign({}, DEFAULT_PREFS, saved?.prefs || {}),
   views: saved?.views || {},
   ui: {
     fx: {},
     auth: null,
-    authStep: 'login',
-    onb: 0,
-    onbData: { use: 'product', team: 'kanban', size: '2-10', ws: '', proj: 'Website Launch', tmpl: 'web', invites: '' },
+    authUser: null,
+    authApiMissing: false,
+    needsSetup: false,
     route: 'home',
     params: {},
     history: [],
     collapsed: !!saved?.collapsed,
     mnav: false,
-    expanded: { p1: true },
+    expanded: {},
     drawer: null,
     drawerFull: false,
     drawerTab: 'comments',
@@ -80,11 +116,12 @@ export const S = {
     collapsedCols: {},
     errors: {},
     drafts: {},
+    sessions: [],
   },
 };
+
 export let _saveT;
 export let _syncT;
-let _remoteDisabled = false;
 
 export function snapshot() {
   return { data: S.data, prefs: S.prefs, views: S.views, collapsed: S.ui.collapsed };
@@ -99,6 +136,25 @@ export function applySnapshot(j) {
   return true;
 }
 
+export function resetStore(user = S.ui.authUser || {}) {
+  S.data = emptyState(user);
+  S.prefs = Object.assign({}, DEFAULT_PREFS, user?.name ? { name: user.name } : {});
+  S.views = {};
+  S.ui.collapsed = false;
+  S.ui.expanded = {};
+  S.ui.drawer = null;
+  S.ui.sel.clear();
+  saveLocal();
+}
+
+export function clearLocalCache() {
+  try {
+    localStorage.removeItem(STORE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 function saveLocal() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(snapshot()));
@@ -107,38 +163,62 @@ function saveLocal() {
   }
 }
 
+export async function checkAuth() {
+  if (typeof fetch !== 'function') return { authenticated: false, apiMissing: true };
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+  try {
+    const res = await fetch('/api/auth/me', ctrl ? { signal: ctrl.signal } : undefined);
+    if (res.status === 404 || res.status === 503) return { authenticated: false, apiMissing: true };
+    if (!res.ok) return { authenticated: false };
+    return await res.json();
+  } catch {
+    return { authenticated: false, apiMissing: true };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function saveRemote() {
-  if (_remoteDisabled || typeof fetch !== 'function') return false;
+  if (S.ui.auth || typeof fetch !== 'function') return false;
   try {
     const res = await fetch('/api/state', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(snapshot()),
     });
-    if (res.status === 404 || res.status === 503) _remoteDisabled = true;
+    if (res.status === 401 && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('tm:unauthorized'));
+      return false;
+    }
     return res.ok;
   } catch {
     return false;
   }
 }
 
-export async function loadRemote() {
+export async function loadRemote(user = S.ui.authUser) {
   if (typeof fetch !== 'function') return false;
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
   try {
     const res = await fetch('/api/state', ctrl ? { signal: ctrl.signal } : undefined);
-    if (res.status === 404 || res.status === 503) {
-      _remoteDisabled = true;
+    if (res.status === 401) {
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('tm:unauthorized'));
       return false;
     }
     if (!res.ok) return false;
     const body = await res.json();
     if (body?.state && applySnapshot(body.state)) {
+      if (user?.email && me()) {
+        me().email = user.email;
+        if (user.name && !me().name) me().name = user.name;
+      }
       saveLocal();
       return true;
     }
     if (body && body.state === null) {
+      resetStore(user || {});
       await saveRemote();
       return true;
     }
@@ -153,7 +233,7 @@ export async function loadRemote() {
 export function save() {
   clearTimeout(_saveT);
   _saveT = setTimeout(saveLocal, 150);
-  if (!_remoteDisabled && !S.ui.offline) {
+  if (!S.ui.auth && !S.ui.offline) {
     clearTimeout(_syncT);
     _syncT = setTimeout(saveRemote, 500);
   }
@@ -171,7 +251,7 @@ export const visibleProjects = () =>
     .projOrder.map(proj)
     .filter(Boolean)
     .filter(p => !p.archived);
-export const canSee = p => !p.private || p.members.includes(D().me);
+export const canSee = p => Boolean(p) && (!p.private || p.members.includes(D().me));
 export const tasksOf = pid => D().tasks.filter(t => t.project === pid && !t.archived);
 export const allTasks = () => D().tasks.filter(t => !t.archived && canSee(proj(t.project)));
 export const isOver = t => t.due && t.status !== 'done' && diffD(parse(t.due), TODAY) < 0;
@@ -193,11 +273,11 @@ export function logAct(verb, t, extra = '') {
   if (t) t.updated = Date.now();
 }
 
-/* ---------- teams (workspace data, seeded on first use) ---------- */
+/* ---------- teams ---------- */
 export const NO_TEAM = { id: '', name: 'No team', icon: 'users', c: '#8A867E', desc: '' };
 export function teamsList() {
   const d = D();
-  if (!d.teams) d.teams = TEAMS_SEED.map(t => ({ ...t }));
+  if (!d.teams) d.teams = [];
   return d.teams;
 }
 export function team(id) {
