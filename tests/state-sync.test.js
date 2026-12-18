@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { registerHooks } from 'node:module';
 import worker from '../worker.js';
 
@@ -292,7 +294,7 @@ test('UI & store work with zero seed data, Task Manager branding, normal login o
     body: { appendChild() {} },
     addEventListener() {},
   };
-  globalThis.window = { matchMedia: () => ({ matches: false }), addEventListener() {} };
+  globalThis.window = { matchMedia: () => ({ matches: false }), addEventListener() {}, dispatchEvent() {} };
   globalThis.addEventListener = () => {};
   globalThis.matchMedia = () => ({ matches: false });
   globalThis.CSS = { escape: s => s };
@@ -406,6 +408,15 @@ test('UI & store work with zero seed data, Task Manager branding, normal login o
     assert.equal(synced, true);
     assert.equal(putCalled, true);
     assert.equal(store.D().tasks.length, 0);
+
+    // saveRemote toggles syncError on 500 and clears it on recovery
+    globalThis.fetch = async () => new Response('Server error', { status: 500 });
+    assert.equal(await store.saveRemote(), false);
+    assert.equal(store.S.ui.syncError, true);
+
+    globalThis.fetch = async () => new Response(JSON.stringify({ ok: true }), { status: 200 });
+    assert.equal(await store.saveRemote(), true);
+    assert.equal(store.S.ui.syncError, false);
   } finally {
     globalThis.fetch = origFetch;
     globalThis.document = origDocument;
@@ -415,4 +426,33 @@ test('UI & store work with zero seed data, Task Manager branding, normal login o
     globalThis.CSS = origCSS;
     globalThis.location = origLocation;
   }
+});
+
+test('every data-a, data-in, data-submit, and data-key-* in src has a registered handler', () => {
+  const files = [];
+  const walk = d => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (p.endsWith('.js')) files.push(p);
+    }
+  };
+  walk(new URL('../src', import.meta.url).pathname);
+  const defs = { A: new Set(), IN: new Set(), KEY: new Set() };
+  const refs = { A: [], IN: [], SUB: [], KEY: [] };
+  for (const f of files) {
+    const s = fs.readFileSync(f, 'utf8');
+    for (const m of s.matchAll(/\b(A|IN|KEY)\.([A-Za-z0-9_]+)\s*=/g)) defs[m[1]].add(m[2]);
+    for (const m of s.matchAll(/data-a="([A-Za-z0-9_]+)"/g)) refs.A.push([m[1], f]);
+    for (const m of s.matchAll(/data-in="([A-Za-z0-9_]+)"/g)) refs.IN.push([m[1], f]);
+    for (const m of s.matchAll(/data-submit="([A-Za-z0-9_]+)"/g)) refs.SUB.push([m[1], f]);
+    for (const m of s.matchAll(/data-key-[a-z-]+="([A-Za-z0-9_]+)"/g)) refs.KEY.push([m[1], f]);
+  }
+  const missing = [
+    ...refs.A.filter(([n]) => !defs.A.has(n)).map(([n, f]) => `A.${n} in ${path.basename(f)}`),
+    ...refs.IN.filter(([n]) => !defs.IN.has(n)).map(([n, f]) => `IN.${n} in ${path.basename(f)}`),
+    ...refs.SUB.filter(([n]) => !defs.A.has(n)).map(([n, f]) => `submit A.${n} in ${path.basename(f)}`),
+    ...refs.KEY.filter(([n]) => !defs.KEY.has(n)).map(([n, f]) => `KEY.${n} in ${path.basename(f)}`),
+  ];
+  assert.deepEqual(missing, []);
 });

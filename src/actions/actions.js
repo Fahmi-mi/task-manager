@@ -17,6 +17,7 @@ import {
   proj,
   resetStore,
   save,
+  saveRemote,
   task,
   tasksOf,
   visibleProjects,
@@ -190,11 +191,13 @@ A.go = el => {
   if (el.dataset.id) p.id = el.dataset.id;
   if (el.dataset.tab) p.tab = el.dataset.tab;
   else if (r === 'project') p.tab = S.prefs.defaultTab || 'board';
-  if (el.dataset.sec) p.sec = el.dataset.sec;
+  if (el.dataset.sec) {
+    p.sec = el.dataset.sec;
+    if (r === 'settings') S.ui.settings = el.dataset.sec;
+  }
   S.ui.palette = null;
   const tabOnly = r === 'project' && S.ui.route === 'project' && S.ui.params.id === p.id;
   go(r, p, { tab: tabOnly });
-  if (r === 'settings' && (p.sec === 'sessions' || (!p.sec && S.ui.settings === 'sessions'))) loadSessions();
 };
 A.back = () => {
   const h = S.ui.history.pop();
@@ -475,7 +478,17 @@ A.copyLink = el => {
   render();
   const d = el.dataset;
   const base = typeof location !== 'undefined' ? location.origin : '';
-  const hash = d.id && task(d.id) ? `#tasks` : d.pid ? `#project` : d.fid ? `#projects` : d.id && proj(d.id) ? `#project` : '';
+  const f = d.fid ? D().files.find(x => x.id === d.fid) : null;
+  const hash =
+    d.id && task(d.id)
+      ? `#task/${d.id}`
+      : d.pid && proj(d.pid)
+        ? `#project/${d.pid}`
+        : f?.project
+          ? `#project/${f.project}`
+          : d.id && proj(d.id)
+            ? `#project/${d.id}`
+            : '';
   copy(`${base}/${hash}`);
 };
 A.copyText = el => copy(el.dataset.text, 'Copied to clipboard');
@@ -794,6 +807,7 @@ A.rmAttach = el => {
   const f = t.attachments.find(a => a.id === el.dataset.aid);
   mutate(() => {
     t.attachments = t.attachments.filter(a => a.id !== el.dataset.aid);
+    D().files = D().files.filter(x => x.id !== el.dataset.aid);
     logAct('removed a file from', t);
   });
   toast(`Removed ${f.name}`);
@@ -1794,6 +1808,12 @@ A.signOut = async () => {
   S.ui.errors = {};
   render();
 };
+A.retrySync = async () => {
+  if (await saveRemote()) {
+    render();
+    toast('Changes synced');
+  } else toast('Still unable to sync — check your connection', { kind: 'err' });
+};
 A.shortcuts = () => {
   S.ui.pop = null;
   S.ui.palette = null;
@@ -1954,13 +1974,22 @@ A.savePassword = async () => {
 export async function loadSessions() {
   try {
     const res = await fetch('/api/auth/sessions');
-    if (!res.ok) return;
+    if (!res.ok) {
+      S.ui.sessions = [];
+      return;
+    }
     const body = await res.json();
     S.ui.sessions = body.sessions || [];
-    if (S.ui.route === 'settings' && (S.ui.params.sec || S.ui.settings) === 'sessions') render();
   } catch {
-    /* ignore */
+    S.ui.sessions = [];
   }
+  if (S.ui.route === 'settings' && (S.ui.params.sec || S.ui.settings) === 'sessions') render();
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('tm:navigate', e => {
+    const { route, params } = e.detail || {};
+    if (route === 'settings' && (params?.sec || S.ui.settings) === 'sessions') loadSessions();
+  });
 }
 A.revokeSession = async el => {
   try {
@@ -2060,7 +2089,7 @@ A.doLogin = async () => {
   if (Object.keys(e).length) {
     render();
     (e.email ? $('#l-email') : $('#l-pw'))?.focus();
-    if (!e.email && $('#l-pw')) $('#l-pw').value = pw;
+    if ($('#l-pw')) $('#l-pw').value = pw;
     return;
   }
   const b = document.getElementById('login-btn');
