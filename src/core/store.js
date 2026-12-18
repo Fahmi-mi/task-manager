@@ -83,15 +83,80 @@ export const S = {
   },
 };
 export let _saveT;
+export let _syncT;
+let _remoteDisabled = false;
+
+export function snapshot() {
+  return { data: S.data, prefs: S.prefs, views: S.views, collapsed: S.ui.collapsed };
+}
+
+export function applySnapshot(j) {
+  if (!j || !j.data || !Array.isArray(j.data.tasks)) return false;
+  S.data = j.data;
+  S.prefs = Object.assign({}, DEFAULT_PREFS, j.prefs || {});
+  S.views = j.views || {};
+  S.ui.collapsed = !!j.collapsed;
+  return true;
+}
+
+function saveLocal() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(snapshot()));
+  } catch {
+    /* storage full or blocked: keep working in memory */
+  }
+}
+
+export async function saveRemote() {
+  if (_remoteDisabled || typeof fetch !== 'function') return false;
+  try {
+    const res = await fetch('/api/state', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(snapshot()),
+    });
+    if (res.status === 404 || res.status === 503) _remoteDisabled = true;
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadRemote() {
+  if (typeof fetch !== 'function') return false;
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+  try {
+    const res = await fetch('/api/state', ctrl ? { signal: ctrl.signal } : undefined);
+    if (res.status === 404 || res.status === 503) {
+      _remoteDisabled = true;
+      return false;
+    }
+    if (!res.ok) return false;
+    const body = await res.json();
+    if (body?.state && applySnapshot(body.state)) {
+      saveLocal();
+      return true;
+    }
+    if (body && body.state === null) {
+      await saveRemote();
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export function save() {
   clearTimeout(_saveT);
-  _saveT = setTimeout(() => {
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ data: S.data, prefs: S.prefs, views: S.views, collapsed: S.ui.collapsed }));
-    } catch {
-      /* storage full or blocked: keep working in memory */
-    }
-  }, 150);
+  _saveT = setTimeout(saveLocal, 150);
+  if (!_remoteDisabled && !S.ui.offline) {
+    clearTimeout(_syncT);
+    _syncT = setTimeout(saveRemote, 500);
+  }
 }
 
 /* ---------- lookups ---------- */

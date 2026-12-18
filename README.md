@@ -79,7 +79,8 @@ Every push and pull request runs lint, the format check and a production build
 
 ## Deploy
 
-`vercel.json` builds with Vite and serves `dist/`.
+- **Vercel:** `vercel.json` builds with Vite and serves `dist/`.
+- **Cloudflare Pages + D1:** Connect this repo in Cloudflare Pages (`npm run build` -> `dist/`), create a D1 database (table schema in `schema.sql`), bind it as `DB` in **Settings -> Bindings** (Production & Preview), and optionally protect the domain with Cloudflare Zero Trust Access. `/api/state` (`functions/api/state.js`) syncs workspace state per Access user email (or `default` when Access is not enabled).
 
 ## License
 
