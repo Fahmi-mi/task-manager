@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { onRequestGet, onRequestPut } from '../functions/api/state.js';
+import worker from '../worker.js';
 
 function fakeD1() {
   const rows = new Map();
@@ -118,4 +119,27 @@ test('loadRemote hydrates store from /api/state and falls back when unavailable'
     globalThis.fetch = origFetch;
     globalThis.document = origDocument;
   }
+});
+
+test('worker routes /api/state to D1 handlers and falls back to ASSETS', async () => {
+  const DB = fakeD1();
+  let assetCalls = 0;
+  const ASSETS = {
+    async fetch(req) {
+      assetCalls += 1;
+      return new Response(`asset:${new URL(req.url).pathname}`, { status: 200 });
+    },
+  };
+
+  const apiGet = await worker.fetch(new Request('https://example.com/api/state'), { DB, ASSETS });
+  assert.equal(apiGet.status, 200);
+  assert.deepEqual(await apiGet.json(), { state: null });
+
+  const badMethod = await worker.fetch(new Request('https://example.com/api/state', { method: 'DELETE' }), { DB, ASSETS });
+  assert.equal(badMethod.status, 405);
+
+  const staticRes = await worker.fetch(new Request('https://example.com/index.html'), { DB, ASSETS });
+  assert.equal(staticRes.status, 200);
+  assert.equal(await staticRes.text(), 'asset:/index.html');
+  assert.equal(assetCalls, 1);
 });

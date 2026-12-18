@@ -80,7 +80,7 @@ Every push and pull request runs lint, the format check and a production build
 ## Deploy
 
 - **Vercel:** `vercel.json` builds with Vite and serves `dist/`.
-- **Cloudflare Pages + D1:** Connect this repo in Cloudflare Pages (`npm run build` -> `dist/`), create a D1 database (table schema in `schema.sql`), bind it as `DB` in **Settings -> Bindings** (Production & Preview), and optionally protect the domain with Cloudflare Zero Trust Access. `/api/state` (`functions/api/state.js`) syncs workspace state per Access user email (or `default` when Access is not enabled).
+- **Cloudflare Workers + D1 (Git):** Connect this repo under **Workers & Pages → From Git repository** (`npm run build` -> `npx wrangler deploy`). `wrangler.toml` serves `dist/` via Static Assets, routes `/api/state` through `worker.js` to [functions/api/state.js](functions/api/state.js), and binds D1 as `DB` (schema in `schema.sql`). Optionally protect the domain with Cloudflare Zero Trust Access; `/api/state` isolates state per Access user email (or `default` when Access is disabled).
 
 ## License
 
