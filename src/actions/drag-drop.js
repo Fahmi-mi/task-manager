@@ -168,7 +168,6 @@ document.addEventListener('drop', e => {
       const g = v.group;
       if (g === 'status' && ST[d.group]) patch.status = d.group;
       if (g === 'priority' && PR[d.group]) patch.priority = d.group;
-      if (g === 'assignee') patch.assignee = d.group === 'none' ? null : d.group;
       if (g === 'project' && proj(d.group)) patch.project = d.group;
     }
     let switched = false;
