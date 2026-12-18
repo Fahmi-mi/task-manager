@@ -296,10 +296,6 @@ export function popHtml(p) {
       style = 'width:270px';
       break;
     }
-    case 'emoji':
-      inner = `<div class="row" style="gap:2px;padding:2px">${['👍', '🎉', '❤️', '👀', '🚀', '✅'].map(e => `<button class="ibtn" data-a="react" data-id="${p.id}" data-e="${e}" style="font-size:16px" aria-label="React ${e}">${e}</button>`).join('')}</div>`;
-      style = 'min-width:0';
-      break;
     case 'ctx':
       inner = ctxMenu(p);
       break;

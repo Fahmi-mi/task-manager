@@ -362,40 +362,6 @@
   white-space: pre-wrap;
   word-wrap: break-word;
 }
-.mention {
-  color: var(--accent);
-  font-weight: 500;
-  background: var(--accent-soft);
-  padding: 0 3px;
-  border-radius: 4px;
-}
-.reacts {
-  display: flex;
-  gap: 4px;
-  margin-top: 6px;
-  flex-wrap: wrap;
-}
-.react {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 11px;
-  border: 1px solid var(--border);
-  font-size: var(--fs-xs);
-  background: var(--surface);
-  transition:
-    background var(--dur),
-    border-color var(--dur);
-}
-.react:hover {
-  background: var(--surface-2);
-}
-.react.mine {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-}
 .cbox {
   border: 1px solid var(--border-strong);
   border-radius: var(--r);

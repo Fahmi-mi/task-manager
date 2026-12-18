@@ -10,7 +10,7 @@ export function pageActivity() {
   if (f !== 'all')
     as = as.filter(a =>
       f === 'comments'
-        ? a.verb.includes('comment')
+        ? a.verb.includes('comment') || a.verb.includes('note')
         : f === 'status'
           ? /moved|completed|reopened/.test(a.verb)
           : f === 'projects'
@@ -24,7 +24,7 @@ export function pageActivity() {
     <div class="row" style="gap:8px;margin-bottom:6px;flex-wrap:wrap"><div class="seg">${[
       ['all', 'All'],
       ['status', 'Status changes'],
-      ['comments', 'Comments'],
+      ['comments', 'Notes'],
       ['projects', 'Projects'],
     ]
       .map(([k, n]) => `<button class="${f === k ? 'on' : ''}" data-a="set" data-k="actFilter" data-v="${k}">${n}</button>`)

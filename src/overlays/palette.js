@@ -26,7 +26,6 @@ export function commands() {
       },
     },
     { id: 'c-home', name: 'Go to Home', icon: 'house', kbd: 'G H', run: () => go('home') },
-    { id: 'c-inbox', name: 'Go to Inbox', icon: 'inbox', kbd: 'G I', run: () => go('inbox') },
     { id: 'c-my', name: 'Go to My Tasks', icon: 'circle-check', kbd: 'G T', run: () => go('mytasks') },
     { id: 'c-projs', name: 'Go to Projects', icon: 'folder-kanban', kbd: 'G P', run: () => go('projects') },
     { id: 'c-cal', name: 'Go to Calendar', icon: 'calendar', kbd: 'G C', run: () => go('calendar') },
@@ -92,7 +91,7 @@ export function paletteItems() {
       name: 'Suggested',
       items: [
         { icon: 'clock-alert', name: 'Overdue tasks', run: () => A.goTasks({ dataset: { f: 'overdue' } }) },
-        { icon: 'user', name: 'Tasks assigned to me', run: () => go('mytasks') },
+        { icon: 'user', name: 'My open tasks', run: () => go('mytasks') },
         ...(firstSv
           ? [
               {
@@ -138,7 +137,7 @@ export function paletteItems() {
     });
   if (sc === 'all' || sc === 'comments')
     groups.push({
-      name: 'Comments',
+      name: 'Notes',
       items: r.comments
         .slice(0, lim)
         .map(c => ({ html: av('sm', false), name: c.text, sub: 'on ' + task(c.task).title, run: () => A.openTask({ dataset: { id: c.task } }) })),
@@ -170,7 +169,7 @@ export function paletteHtml() {
   pl._flat = flat;
   pl.hl = clamp(pl.hl, 0, Math.max(flat.length - 1, 0));
   let idx = 0;
-  const ph = pl.mode === 'search' ? 'Search tasks, projects, files, comments…' : 'Type a command or search…';
+  const ph = pl.mode === 'search' ? 'Search tasks, projects, files, notes…' : 'Type a command or search…';
   return `<div class="palette" role="dialog" aria-modal="true" aria-label="Command menu">
     <div class="pal-in">${ic(pl.mode === 'search' ? 'search' : 'command', 17)}${pl.mode !== 'cmd' ? `<span class="badge" style="flex-shrink:0">Search</span>` : ''}<input id="pal-in" data-in="palQ" value="${esc(pl.q)}" placeholder="${ph}" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-activedescendant="pi-${pl.hl}"><kbd>Esc</kbd></div>
     ${
@@ -180,7 +179,7 @@ export function paletteHtml() {
             ['tasks', 'Tasks', 'circle-check'],
             ['projects', 'Projects', 'folder'],
             ['files', 'Files', 'paperclip'],
-            ['comments', 'Comments', 'message-square'],
+            ['comments', 'Notes', 'message-square'],
           ]
             .map(([k, n, i]) => `<button role="tab" class="${pl.scope === k ? 'on' : ''}" data-a="palScope" data-v="${k}">${ic(i, 12)}${n}</button>`)
             .join('')}</div>`
