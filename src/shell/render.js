@@ -30,8 +30,6 @@ export const ROUTE_NAMES = {
   team: 'Team',
   activity: 'Activity',
   settings: 'Settings',
-  system: 'Design system',
-  states: 'System states',
   archive: 'Archive',
 };
 export const ROUTE_ICONS = {
@@ -50,8 +48,6 @@ export const ROUTE_ICONS = {
   activity: 'activity',
   teams: 'users',
   settings: 'settings',
-  system: 'component',
-  states: 'layers',
   archive: 'archive',
 };
 
@@ -72,6 +68,7 @@ export function go(route, params = {}, opt = {}) {
   S.ui.loading = false;
   if (!same) fxSet(opt.tab ? { tab: true, tabs: true } : { route: true, tabs: true });
   render();
+  if (typeof window !== 'undefined') window.dispatchEvent?.(new CustomEvent('tm:navigate', { detail: { route, params } }));
   const c = $('.content');
   if (c && !same) c.scrollTop = 0;
 }

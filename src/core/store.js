@@ -92,6 +92,7 @@ export const S = {
     palette: null,
     loading: false,
     offline: false,
+    syncError: false,
     sel: new Set(),
     composer: null,
     editCell: null,
@@ -116,7 +117,7 @@ export const S = {
     collapsedCols: {},
     errors: {},
     drafts: {},
-    sessions: [],
+    sessions: null,
   },
 };
 
@@ -188,11 +189,20 @@ export async function saveRemote() {
       body: JSON.stringify(snapshot()),
     });
     if (res.status === 401 && typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('tm:unauthorized'));
+      window.dispatchEvent?.(new CustomEvent('tm:unauthorized'));
       return false;
+    }
+    const nextErr = !res.ok;
+    if (S.ui.syncError !== nextErr) {
+      S.ui.syncError = nextErr;
+      if (typeof window !== 'undefined') window.dispatchEvent?.(new CustomEvent('tm:sync'));
     }
     return res.ok;
   } catch {
+    if (!S.ui.syncError) {
+      S.ui.syncError = true;
+      if (typeof window !== 'undefined') window.dispatchEvent?.(new CustomEvent('tm:sync'));
+    }
     return false;
   }
 }

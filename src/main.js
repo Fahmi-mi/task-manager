@@ -42,7 +42,6 @@ import './overlays/context-menu.js';
 import './overlays/palette.js';
 import './pages/settings.js';
 import './pages/auth.js';
-import './pages/design-system.js';
 import './actions/actions.js';
 import './actions/events.js';
 import './actions/keyboard.js';
@@ -62,6 +61,10 @@ window.addEventListener('tm:unauthorized', () => {
   S.ui.auth = 'login';
   S.ui.errors = { login: 'Your session expired. Please sign in again.' };
   render();
+});
+
+window.addEventListener('tm:sync', () => {
+  if (!S.ui.auth) render();
 });
 
 document.addEventListener('visibilitychange', async () => {
@@ -92,7 +95,17 @@ document.addEventListener('visibilitychange', async () => {
   S.ui.auth = null;
   await loadRemote(auth.user);
   const h = (location.hash || '').slice(1);
-  if (h && ROUTE_NAMES[h]) S.ui.route = h;
+  if (h.startsWith('project/')) {
+    const id = h.slice(8);
+    if (D().projects.some(p => p.id === id)) {
+      S.ui.route = 'project';
+      S.ui.params = { id, tab: S.prefs.defaultTab || 'board' };
+    } else S.ui.route = S.prefs.home || 'home';
+  } else if (h.startsWith('task/')) {
+    const id = h.slice(5);
+    S.ui.route = 'tasks';
+    if (D().tasks.some(t => t.id === id)) S.ui.drawer = id;
+  } else if (h && ROUTE_NAMES[h]) S.ui.route = h;
   else S.ui.route = S.prefs.home || 'home';
   render();
 })();
