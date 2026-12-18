@@ -6,7 +6,6 @@ import './styles/index.css';
 import './core/utils.js';
 import './core/icons.js';
 import './core/constants.js';
-import './data/seed.js';
 import './core/store.js';
 import './ui/helpers.js';
 import './core/theme.js';
@@ -54,9 +53,21 @@ import './features/archive.js';
 import './actions/teams.js';
 import './actions/subtasks.js';
 import './actions/archive.js';
-import { S, D, loadRemote } from './core/store.js';
+import { D, S, _syncT, checkAuth, loadRemote } from './core/store.js';
 import { A } from './actions/actions.js';
 import { ROUTE_NAMES, render, go } from './shell/render.js';
+
+window.addEventListener('tm:unauthorized', () => {
+  S.ui.authUser = null;
+  S.ui.auth = 'login';
+  S.ui.errors = { login: 'Your session expired. Please sign in again.' };
+  render();
+});
+
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || S.ui.auth || _syncT) return;
+  if (await loadRemote(S.ui.authUser)) render();
+});
 
 (async function init() {
   document.documentElement.lang = 'en';
@@ -67,14 +78,24 @@ import { ROUTE_NAMES, render, go } from './shell/render.js';
     l.setAttribute('aria-live', 'polite');
     document.body.appendChild(l);
   }
-  await loadRemote();
+  const auth = await checkAuth();
+  if (!auth.authenticated) {
+    S.ui.authUser = null;
+    S.ui.authApiMissing = !!auth.apiMissing;
+    S.ui.needsSetup = !!auth.needsSetup;
+    S.ui.auth = auth.needsSetup ? 'setup' : 'login';
+    render();
+    return;
+  }
+  S.ui.authUser = auth.user;
+  S.ui.authApiMissing = false;
+  S.ui.auth = null;
+  await loadRemote(auth.user);
   const h = (location.hash || '').slice(1);
-  const authRoutes = ['login', 'signup', 'forgot', 'reset', 'verify', 'onboarding'];
-  if (authRoutes.includes(h)) S.ui.auth = h;
-  else if (h && ROUTE_NAMES[h]) S.ui.route = h;
+  if (h && ROUTE_NAMES[h]) S.ui.route = h;
   else S.ui.route = S.prefs.home || 'home';
   render();
 })();
 
-// Dev-only handle for debugging and screenshot tooling; stripped from production builds.
-if (import.meta.env.DEV) window.__gr8r = { S, D, A, go, render };
+// Dev-only handle for debugging; stripped from production builds.
+if (import.meta.env.DEV) window.__tm = { S, D, A, go, render };
