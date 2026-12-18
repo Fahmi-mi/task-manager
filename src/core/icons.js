@@ -11,9 +11,9 @@ export function ic(name, size = 16, cls = '') {
     `<svg class="i ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`);
 }
 export const MARK = (px = 22) =>
-  `<svg width="${px}" height="${px}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1D1C1A"/><path d="M9.5 16.5L13.8 20.8L22.5 11.5" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  `<svg width="${px}" height="${px}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1D1C1A"/><text x="16" y="21.5" text-anchor="middle" fill="#FFFFFF" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700">TM</text></svg>`;
 export const LOGO = (h = 22) =>
-  `<span class="logo" style="display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:${Math.round(h * 0.78)}px;letter-spacing:-0.02em;line-height:1" role="img" aria-label="Task Manager">${MARK(h)}<span>Task Manager</span></span>`;
+  `<span class="logo" style="font-weight:600;font-size:${Math.round(h * 0.85)}px;letter-spacing:-0.02em;line-height:1" role="img" aria-label="Task Manager">Task Manager</span>`;
 export function wsLogo(w, px = 22) {
   return w && w.brand
     ? `<span class="ws-logo brand" style="width:${px}px;height:${px}px">${MARK(px)}</span>`

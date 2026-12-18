@@ -300,6 +300,7 @@ test('UI & store work with zero seed data, Task Manager branding, normal login o
 
   try {
     const store = await import('../src/core/store.js');
+    const { LOGO } = await import('../src/core/icons.js');
     const { renderAuth } = await import('../src/pages/auth.js');
     const { pageHome } = await import('../src/pages/home.js');
     const { pageOverview } = await import('../src/pages/overview.js');
@@ -325,7 +326,9 @@ test('UI & store work with zero seed data, Task Manager branding, normal login o
     assert.equal(store.D().tasks.length, 0);
     assert.equal(store.D().ws.name, 'Task Manager');
 
-    // Auth renders normal setup/login only, branded as Task Manager
+    // Auth renders normal setup/login only, branded as Task Manager without checkmark SVG
+    assert.match(LOGO(), /Task Manager/);
+    assert.doesNotMatch(LOGO(), /<svg/i);
     store.S.ui.auth = 'setup';
     const setupHtml = renderAuth();
     assert.match(setupHtml, /Task Manager/);
