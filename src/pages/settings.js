@@ -272,21 +272,23 @@ export function settingsBody(sec, title) {
       );
     }
     case 'sessions': {
-      const sessions = S.ui.sessions || [];
+      const sessions = S.ui.sessions;
       return (
         H('Devices currently signed in to your account.') +
-        (sessions.length
-          ? sessions
-              .map(s =>
-                srow(
-                  `<span class="row" style="gap:8px">${ic(/iPhone|Android|Mobile/i.test(s.userAgent) ? 'smartphone' : 'monitor', 15)}<span class="trunc" style="max-width:320px">${esc(s.userAgent)}</span>${s.cur ? '<span class="badge green">This device</span>' : ''}</span>`,
-                  `Signed in ${ago(s.createdAt)}`,
-                  s.cur ? '' : `<button class="btn btn-secondary btn-sm" data-a="revokeSession" data-id="${s.id}">Sign out</button>`,
-                ),
-              )
-              .join('') +
-            `<div style="margin-top:16px"><button class="btn btn-danger-ghost" data-a="revokeAll" ${sessions.length > 1 ? '' : 'disabled'}>Sign out of all other sessions</button></div>`
-          : `<p class="faint">Loading active sessions…</p>`)
+        (sessions === null
+          ? `<p class="faint">Loading active sessions…</p>`
+          : sessions.length
+            ? sessions
+                .map(s =>
+                  srow(
+                    `<span class="row" style="gap:8px">${ic(/iPhone|Android|Mobile/i.test(s.userAgent) ? 'smartphone' : 'monitor', 15)}<span class="trunc" style="max-width:320px">${esc(s.userAgent)}</span>${s.cur ? '<span class="badge green">This device</span>' : ''}</span>`,
+                    `Signed in ${ago(s.createdAt)}`,
+                    s.cur ? '' : `<button class="btn btn-secondary btn-sm" data-a="revokeSession" data-id="${s.id}">Sign out</button>`,
+                  ),
+                )
+                .join('') +
+              `<div style="margin-top:16px"><button class="btn btn-danger-ghost" data-a="revokeAll" ${sessions.length > 1 ? '' : 'disabled'}>Sign out of all other sessions</button></div>`
+            : `<p class="faint">No active sessions found.</p>`)
       );
     }
   }
