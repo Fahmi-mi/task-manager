@@ -1,7 +1,7 @@
 /* ---------- MY TASKS ---------- */
 import { TODAY, dOff, diffD, parse } from '../core/utils.js';
 import { ic } from '../core/icons.js';
-import { D, S, allTasks, isOver } from '../core/store.js';
+import { S, allTasks, isOver } from '../core/store.js';
 import { applyView, viewOf, viewToolbar } from '../shell/view-engine.js';
 import { listHtml } from '../components/task-list.js';
 import { calendarHtml } from '../views/calendar.js';
@@ -9,10 +9,7 @@ import { calendarHtml } from '../views/calendar.js';
 export function pageMyTasks() {
   const key = 'mytasks';
   const v = viewOf(key);
-  const mine = applyView(
-    allTasks().filter(t => t.assignee === D().me),
-    v.sort.f === 'manual' ? { ...v, sort: { f: 'due', dir: 1 } } : v,
-  );
+  const mine = applyView(allTasks(), v.sort.f === 'manual' ? { ...v, sort: { f: 'due', dir: 1 } } : v);
   const groups = [
     { key: 'overdue', name: 'Overdue', html: `<span style="color:var(--red)">${ic('clock-alert', 14)}</span>`, tasks: mine.filter(isOver), set: {} },
     {
@@ -47,7 +44,7 @@ export function pageMyTasks() {
       ]
         .map(([k, n, i]) => `<button class="${mode === k ? 'on' : ''}" data-a="set" data-k="myView" data-v="${k}">${ic(i, 13)}${n}</button>`)
         .join('')}</div>
-      <button class="btn btn-primary" data-a="newTask" data-assignee="${D().me}">${ic('plus', 14)}New task</button></div></div>
+      <button class="btn btn-primary" data-a="newTask">${ic('plus', 14)}New task</button></div></div>
     ${viewToolbar(key, { group: false })}
     ${mode === 'calendar' ? calendarHtml(mine, { key: 'my' }) : `<div class="list-wrap">${listHtml(groups, key, { cols: ['project', 'status', 'priority', 'due'], complete: true, drag: false, keepEmpty: true })}</div>`}
   </div>`;

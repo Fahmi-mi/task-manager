@@ -7,13 +7,10 @@ import {
   D,
   S,
   allTasks,
-  canSee,
   clearLocalCache,
   commentsOf,
   loadRemote,
   logAct,
-  me,
-  mem,
   proj,
   resetStore,
   save,
@@ -43,9 +40,9 @@ export function nextKey(p) {
   return p.key + '-' + p.seq;
 }
 export function ensureProject(pid) {
-  const existing = (pid && proj(pid)) || visibleProjects().find(canSee);
+  const existing = (pid && proj(pid)) || visibleProjects()[0];
   if (existing) return existing;
-  return createProject({ name: 'Personal', desc: 'Personal tasks', icon: 'folder', color: 'indigo', team: '', lead: D().me, due: dOff(30) }, 'blank');
+  return createProject({ name: 'Personal', desc: 'Personal tasks', icon: 'folder', color: 'indigo', due: dOff(30) }, 'blank');
 }
 export function createTask(f) {
   const p = ensureProject(f.project);
@@ -55,7 +52,6 @@ export function createTask(f) {
       project: p.id,
       title: 'Untitled',
       status: 'todo',
-      assignee: null,
       priority: 'none',
       due: null,
       start: null,
@@ -112,8 +108,7 @@ export function applyPatch(t, patch) {
         delete n.prevStatus;
         msgs.push(`Next “${t.title}” scheduled for ${fmtDate(nd)}`);
       }
-    } else if (k === 'assignee') logAct('assigned', t, nv ? `to ${mem(nv)?.name}` : '(unassigned)');
-    else if (k === 'priority') logAct('changed priority of', t, `to ${PR[nv].name}`);
+    } else if (k === 'priority') logAct('changed priority of', t, `to ${PR[nv].name}`);
     else if (k === 'due') logAct('changed due date of', t, nv ? `to ${fmtDate(nv)}` : '(cleared)');
     else if (k === 'start') logAct('changed start date of', t, nv ? `to ${fmtDate(nv)}` : '(cleared)');
     else if (k === 'project') {
@@ -212,7 +207,7 @@ A.set = el => {
   if (/Tab$|Cat$|Mode$|View$/.test(k)) fxSet({ tabs: true });
   if (k === 'inboxSel' && !v) v = null;
   S.ui[k] = v;
-  if (k === 'membersTab' || k === 'searchCat') S.ui.pop = null;
+  if (k === 'searchCat') S.ui.pop = null;
   render();
 };
 A.toggleSide = () => {
@@ -299,20 +294,15 @@ A.ctxBtn = el => {
 A.popPick = el => {
   const p = S.ui.pop;
   let v = el.dataset.v;
-  if (p.type === 'subassignee' || (p.type === 'date' && p.field === 'subdue')) {
+  if (p.type === 'date' && p.field === 'subdue') {
     const t = task(p.id);
     const sb = t?.subtasks[p.i];
     if (!sb) return;
-    const k = p.type === 'subassignee' ? 'assignee' : 'due';
     v = v || null;
     S.ui.pop = null;
     mutate(() => {
-      sb[k] = v;
-      logAct(
-        k === 'assignee' ? 'assigned a subtask on' : 'set a subtask due date on',
-        t,
-        k === 'assignee' ? (v ? `to ${mem(v).name}` : '(unassigned)') : v ? fmtDate(v) : '(cleared)',
-      );
+      sb.due = v;
+      logAct('set a subtask due date on', t, v ? fmtDate(v) : '(cleared)');
     });
     return;
   }
@@ -335,21 +325,8 @@ A.popPick = el => {
     toast(`${pr.name} marked ${PSTAT[v].name}`);
     return;
   }
-  if (p.type === 'role') {
-    const m = mem(p.id);
-    mutate(() => {
-      m.role = v;
-    });
-    S.ui.pop = null;
-    render();
-    toast(`${m.name} is now ${v === 'Admin' ? 'an' : 'a'} ${v}`);
-    return;
-  }
-  const field = { status: 'status', priority: 'priority', assignee: 'assignee', project: 'project', recur: 'recur', estimate: 'estimate', date: p.field }[
-    p.type
-  ];
+  const field = { status: 'status', priority: 'priority', project: 'project', recur: 'recur', estimate: 'estimate', date: p.field }[p.type];
   if (!field) return;
-  if (field === 'assignee' && !v) v = null;
   if (field === 'recur' && v === 'Does not repeat') v = null;
   if ((field === 'estimate' || field === 'due' || field === 'start') && !v) v = null;
   S.ui.pop = null;
@@ -391,26 +368,19 @@ export const ctxTo = type => () => {
   render();
 };
 A.ctxStatus = ctxTo('status');
-A.ctxAssign = ctxTo('assignee');
 A.ctxPrio = ctxTo('priority');
 A.ctxMove = ctxTo('project');
-A.ctxRole = ctxTo('role');
 
 /* ---------- tasks ---------- */
 A.openTask = el => {
   const id = el.dataset.id;
   if (!task(id)) return;
-  if (!canSee(proj(task(id).project))) {
-    toast("You don't have access to that task", { kind: 'err' });
-    return;
-  }
   if (!S.ui.drawer || !document.activeElement?.closest?.('.drawer')) S.ui.drawerOpener = el.isConnected ? focusKey(el) : S.ui.drawerOpener;
   S.ui.drawer = id;
   S.ui.drawerFull = S.prefs.openTasks === 'full' || (S.ui.drawerFull && S.ui.drawer === id);
   S.ui.pop = null;
   S.ui.palette = null;
   S.ui.modals = [];
-  S.ui.mention = null;
   S.ui.subOpen = null;
   S.ui.drawerTab = S.ui.drawerTab || 'comments';
   render();
@@ -492,11 +462,6 @@ A.copyLink = el => {
   copy(`${base}/${hash}`);
 };
 A.copyText = el => copy(el.dataset.text, 'Copied to clipboard');
-A.copyEmail = el => {
-  S.ui.pop = null;
-  render();
-  copy(mem(el.dataset.id).email, 'Email copied');
-};
 A.dupTask = el => {
   const t = task(el.dataset.id);
   S.ui.pop = null;
@@ -555,7 +520,6 @@ A.editTask = el => {
       .trim(),
     project: t.project,
     status: t.status,
-    assignee: t.assignee,
     priority: t.priority,
     due: t.due,
     start: t.start,
@@ -570,15 +534,14 @@ A.editTask = el => {
 };
 A.newTask = el => {
   const d = el?.dataset || {};
-  const firstP = visibleProjects().find(p => canSee(p) && p.status !== 'complete');
+  const firstP = visibleProjects().find(p => p.status !== 'complete');
   const pid = d.project || curProjectId() || projectFromKey(S.ui.composer?.ctx) || (S.ui.drawer && task(S.ui.drawer)?.project) || firstP?.id || null;
   const resolved = pid ? proj(pid) : null;
   S.ui.form = {
     title: '',
     desc: '',
-    project: resolved && canSee(resolved) ? resolved.id : firstP?.id || null,
+    project: resolved ? resolved.id : firstP?.id || null,
     status: 'todo',
-    assignee: d.assignee || D().me,
     priority: 'medium',
     due: d.due || null,
     start: null,
@@ -638,7 +601,6 @@ A.submitTask = () => {
     title,
     project: f.project,
     status: f.status,
-    assignee: f.assignee,
     priority: f.priority,
     due: f.due,
     start: f.start && f.due && f.start > f.due ? f.due : f.start,
@@ -712,7 +674,6 @@ A.commitComposer = () => {
   }
   const f = { title: v, ...c.gb };
   f.project = f.project || projectFromKey(c.ctx) || curProjectId() || visibleProjects()[0]?.id || null;
-  if (c.ctx === 'mytasks') f.assignee = D().me;
   mutate(() => createTask(f));
   setTimeout(() => $('#composer-in')?.focus(), 0);
 };
@@ -864,38 +825,8 @@ IN.uploadFiles = el => {
 
 /* comments */
 IN.draft = el => {
-  const id = el.dataset.id;
-  S.ui.drafts[id] = el.value;
-  const before = el.value.slice(0, el.selectionStart);
-  const m = before.match(/(?:^|\s)@([A-Za-z]*)$/);
-  const prev = JSON.stringify(S.ui.mention);
-  S.ui.mention = m ? { tid: id, q: m[1] } : null;
-  if (prev !== JSON.stringify(S.ui.mention)) render();
+  S.ui.drafts[el.dataset.id] = el.value;
   if (el.dataset.autosize != null) autosize(el);
-};
-A.pickMention = el => {
-  const id = el.dataset.id;
-  const d = S.ui.drafts[id] || '';
-  S.ui.drafts[id] = d.replace(/@([A-Za-z]*)$/, '@' + el.dataset.name + ' ');
-  S.ui.mention = null;
-  render();
-  const ta = $('#d-cmt');
-  if (ta) {
-    ta.focus();
-    ta.setSelectionRange(ta.value.length, ta.value.length);
-  }
-};
-A.insertAt = el => {
-  const id = el.dataset.id;
-  const d = S.ui.drafts[id] || '';
-  S.ui.drafts[id] = d + (d && !d.endsWith(' ') ? ' @' : '@');
-  S.ui.mention = { tid: id, q: '' };
-  render();
-  const ta = $('#d-cmt');
-  if (ta) {
-    ta.focus();
-    ta.setSelectionRange(ta.value.length, ta.value.length);
-  }
 };
 KEY.postComment = el => A.postComment(el);
 A.postComment = el => {
@@ -911,7 +842,6 @@ A.postComment = el => {
       D().comments.push({ id: uid('c'), task: id, by: D().me, at: Date.now(), text: txt, re: {} });
       logAct('commented on', t);
       S.ui.drafts[id] = '';
-      S.ui.mention = null;
       S.ui.drawerTab = 'comments';
     })
   ) {
@@ -1237,7 +1167,7 @@ A.clearProjFilters = () => {
   render();
 };
 A.newProject = () => {
-  S.ui.pform = { name: '', desc: '', icon: 'folder', color: 'indigo', team: me()?.team || '', lead: D().me, due: dOff(30), tmpl: 'blank' };
+  S.ui.pform = { name: '', desc: '', icon: 'folder', color: 'indigo', due: dOff(30), tmpl: 'blank' };
   S.ui.errors = {};
   S.ui.pop = null;
   openModal({ type: 'project' });
@@ -1245,7 +1175,7 @@ A.newProject = () => {
 A.editProject = el => {
   const p = proj(el.dataset.id);
   S.ui.pop = null;
-  S.ui.pform = { name: p.name, desc: p.desc, icon: p.icon, color: p.color, team: p.team, lead: p.lead, due: p.due, tmpl: 'blank' };
+  S.ui.pform = { name: p.name, desc: p.desc, icon: p.icon, color: p.color, due: p.due, tmpl: 'blank' };
   S.ui.errors = {};
   openModal({ type: 'project', edit: p.id });
 };
@@ -1289,12 +1219,9 @@ export function createProject(f, tmplId) {
     icon: f.icon,
     color: f.color,
     status: 'planning',
-    team: f.team,
-    lead: f.lead,
     due: f.due || dOff(30),
     start: dOff(0),
     fav: false,
-    members: [...new Set([D().me, f.lead])],
     desc: f.desc || 'No description yet.',
     milestones: [],
     last: 0,
@@ -1308,7 +1235,6 @@ export function createProject(f, tmplId) {
       project: p.id,
       title,
       status: i === 0 ? 'todo' : 'backlog',
-      assignee: i === 0 ? D().me : null,
       priority: i === 0 ? 'high' : 'medium',
       due: dOff(5 + i * 5),
       start: dOff(i * 5),
@@ -1336,10 +1262,7 @@ A.submitProject = () => {
           desc: f.desc,
           icon: f.icon,
           color: f.color,
-          team: f.team,
-          lead: f.lead,
           due: f.due,
-          members: [...new Set([...p.members, f.lead])],
         }),
       )
     ) {
@@ -1429,198 +1352,6 @@ A.delProject = el => {
       }
     },
   });
-};
-A.requestAccess = el => {
-  const p = proj(el.dataset.id);
-  toast(`Access requested. We'll notify you when ${mem(p?.lead)?.name || 'the owner'} responds.`);
-};
-
-/* sharing & invites */
-A.share = el => {
-  const id = el.dataset.id || curProjectId();
-  S.ui.shareQ = '';
-  S.ui.pop = null;
-  openModal({ type: 'share', id });
-};
-IN.shareQ = el => {
-  S.ui.shareQ = el.value;
-  render();
-};
-A.shareAdd = el => {
-  const p = proj(el.dataset.id);
-  const m = mem(el.dataset.mid);
-  mutate(() => {
-    p.members.push(m.id);
-  });
-  S.ui.shareQ = '';
-  render();
-  toast(`${m.name} can now edit ${p.name}`);
-};
-A.shareInvite = () => {
-  const m = S.ui.modals[S.ui.modals.length - 1];
-  const p = proj(m.id);
-  const v = ($('#share-in')?.value || '').trim();
-  const perm = $('#share-perm')?.value;
-  if (!v) {
-    $('#share-in')?.focus();
-    return;
-  }
-  const ex = D().members.find(x => x.email.toLowerCase() === v.toLowerCase() || x.name.toLowerCase() === v.toLowerCase());
-  if (ex) {
-    if (!p.members.includes(ex.id))
-      mutate(() => {
-        p.members.push(ex.id);
-        p.perms = p.perms || {};
-        p.perms[ex.id] = perm;
-      });
-    S.ui.shareQ = '';
-    render();
-    toast(`Shared with ${ex.name}`);
-    return;
-  }
-  if (!/^\S+@\S+\.\S+$/.test(v)) {
-    toast('Enter a valid email address, like name@company.com', { kind: 'err' });
-    return;
-  }
-  const nm = v
-    .split('@')[0]
-    .replace(/[._-]+/g, ' ')
-    .replace(/\b\w/g, c => c.toUpperCase());
-  mutate(() => {
-    const id = uid('m');
-    D().members.push({ id, name: nm, email: v, role: 'Guest', team: p.team, title: 'Guest', c: '#6B7280', status: 'invited', last: null, tz: '—' });
-    p.members.push(id);
-    p.perms = p.perms || {};
-    p.perms[id] = perm;
-  });
-  S.ui.shareQ = '';
-  render();
-  toast(`Invitation sent to ${v}`);
-};
-IN.sharePerm = el => {
-  const p = proj(el.dataset.id);
-  const mid = el.dataset.mid;
-  if (el.value === '__remove') {
-    const snap = snapshot();
-    mutate(() => {
-      p.members = p.members.filter(x => x !== mid);
-    });
-    toast(`Removed ${mem(mid).name}`, { action: 'Undo', onAction: () => restore(snap) });
-  } else {
-    mutate(() => {
-      p.perms = p.perms || {};
-      p.perms[mid] = el.value;
-    });
-    toast(`${mem(mid).name}: ${el.value}`, { ms: 1800 });
-  }
-};
-IN.shareAccess = el => {
-  const p = proj(el.dataset.id);
-  mutate(() => {
-    p.access = el.value;
-  });
-};
-A.invite = () => {
-  S.ui.inviteDraft = '';
-  S.ui.errors = {};
-  S.ui.pop = null;
-  openModal({ type: 'invite' });
-};
-A.submitInvite = () => {
-  const raw = $('#inv-emails').value;
-  S.ui.inviteDraft = raw;
-  const role = $('#inv-role').value;
-  const team = $('#inv-team').value;
-  const list = raw
-    .split(/[\s,;]+/)
-    .map(s => s.trim())
-    .filter(Boolean);
-  const bad = list.filter(e => !/^\S+@\S+\.\S+$/.test(e));
-  if (!list.length) {
-    S.ui.errors.invite = 'Enter at least one email address';
-    render();
-    return;
-  }
-  if (bad.length) {
-    S.ui.errors.invite = `${bad[0]} isn't a valid email address`;
-    render();
-    return;
-  }
-  loadingBtn('inv-submit', 600, () => {
-    if (
-      !mutate(() =>
-        list.forEach(e => {
-          if (!D().members.some(m => m.email === e))
-            D().members.push({
-              id: uid('m'),
-              name: e
-                .split('@')[0]
-                .replace(/[._-]+/g, ' ')
-                .replace(/\b\w/g, c => c.toUpperCase()),
-              email: e,
-              role,
-              team,
-              title: role,
-              c: '#6B7280',
-              status: 'invited',
-              last: null,
-              tz: '—',
-            });
-        }),
-      )
-    )
-      return;
-    S.ui.modals.pop();
-    S.ui.errors = {};
-    render();
-    toast(`${list.length} invitation${list.length > 1 ? 's' : ''} sent`);
-  });
-};
-A.copyInviteLink = () => copy(typeof location !== 'undefined' ? location.origin : '', 'Link copied');
-A.resendInvite = el => {
-  S.ui.pop = null;
-  render();
-  toast(`Invite resent to ${mem(el.dataset.id).email}`);
-};
-A.viewProfile = el => go('member', { id: el.dataset.id });
-A.assignToMember = el => {
-  S.ui.pop = null;
-  A.newTask({ dataset: { assignee: el.dataset.id } });
-};
-A.removeMember = el => {
-  const m = mem(el.dataset.id);
-  S.ui.pop = null;
-  const n = allTasks().filter(t => t.assignee === m.id && t.status !== 'done').length;
-  confirmDlg({
-    title: `Remove ${m.name}?`,
-    body: `${esc(m.name)} will lose access to ${esc(D().ws.name)} immediately.${n ? ` Their <b>${n} open task${n > 1 ? 's' : ''}</b> will become unassigned.` : ''}`,
-    ok: 'Remove member',
-    danger: true,
-    icon: 'user-minus',
-    run: () => {
-      const snap = snapshot();
-      if (
-        mutate(() => {
-          D().members = D().members.filter(x => x !== m);
-          D().tasks.forEach(t => {
-            if (t.assignee === m.id) t.assignee = null;
-          });
-          D().projects.forEach(p => (p.members = p.members.filter(x => x !== m.id)));
-        })
-      ) {
-        if (S.ui.route === 'member') go('members');
-        toast(`Removed ${m.name}`, { action: 'Undo', onAction: () => restore(snap) });
-      }
-    },
-  });
-};
-IN.memQ = el => {
-  S.ui.memQ = el.value;
-  render();
-};
-IN.actWho = el => {
-  S.ui.actWho = el.value;
-  render();
 };
 
 /* files */
@@ -1763,34 +1494,6 @@ A.setSearch = el => {
 };
 
 /* workspace & account controls */
-A.switchWs = el => {
-  const w = D().workspaces.find(x => x.id === el.dataset.v);
-  S.ui.pop = null;
-  D().ws = { name: w.name, url: w.name.toLowerCase().replace(/[^a-z0-9]+/g, ''), c: w.c, brand: !!w.brand };
-  save();
-  go('home');
-  toast(`Switched to ${w.name}`);
-};
-A.newWorkspace = () => {
-  S.ui.pop = null;
-  openModal({
-    type: 'prompt',
-    title: 'Create workspace',
-    label: 'Workspace name',
-    value: '',
-    ok: 'Create',
-    run: name => {
-      if (!name) return;
-      const c = ['#2F2E2A', '#5A67D8', '#23918A', '#C54B78'][D().workspaces.length % 4];
-      mutate(() => {
-        D().workspaces.push({ id: uid('w'), name, c, plan: 'Personal', brand: false });
-        D().ws = { name, url: name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'workspace', c, brand: false };
-      });
-      go('home');
-      toast(`Created workspace “${name}”`);
-    },
-  });
-};
 A.signOut = async () => {
   S.ui.pop = null;
   S.ui.palette = null;
@@ -1879,10 +1582,7 @@ A.saveWorkspace = () => {
   }
   if (
     mutate(() => {
-      const old = D().ws.name;
       D().ws.name = n;
-      const w = D().workspaces.find(x => x.name === old);
-      if (w) w.name = n;
     })
   )
     toast('Workspace settings saved');
@@ -1902,7 +1602,7 @@ A.delWorkspace = () =>
     },
   });
 A.avColor = el => {
-  if (me()) me().c = el.dataset.v;
+  S.prefs.avatarColor = el.dataset.v;
   save();
   render();
 };
@@ -1919,10 +1619,6 @@ A.saveProfile = () => {
     mutate(() => {
       S.prefs.name = n;
       S.prefs.title = tt;
-      if (me()) {
-        me().name = n;
-        me().title = tt;
-      }
     })
   )
     toast('Profile updated');

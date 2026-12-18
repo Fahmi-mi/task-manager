@@ -2,13 +2,13 @@
 import { ago, esc } from '../core/utils.js';
 import { ic } from '../core/icons.js';
 import { PSTAT } from '../core/constants.js';
-import { D, S, canSee, proj } from '../core/store.js';
+import { D, S, proj } from '../core/store.js';
 import { empty, pIcon, stIcon } from '../ui/helpers.js';
 
 export function pageArchive() {
   const tab = S.ui.archTab || 'tasks';
   const ts = D()
-    .tasks.filter(t => t.archived && canSee(proj(t.project)) && !proj(t.project)?.archived)
+    .tasks.filter(t => t.archived && proj(t.project) && !proj(t.project).archived)
     .sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0));
   const ps = D().projects.filter(p => p.archived);
   const row = (lead, title, sub, when, restoreAct, delAct, id) =>

@@ -2,21 +2,19 @@
 import { TODAY, diffD, esc, parse, relDate } from '../core/utils.js';
 import { ic } from '../core/icons.js';
 import { LB, PR, PSTAT, ST } from '../core/constants.js';
-import { D, mem, pColor } from '../core/store.js';
+import { pColor, userProfile } from '../core/store.js';
 
-export function av(id, cls = '', tip = true) {
-  const m = mem(id);
-  if (!m) return `<span class="av empty ${cls}" ${tip ? 'data-tip="Unassigned"' : ''}>${ic('user', 11)}</span>`;
-  const ini = m.name
-    .split(' ')
-    .map(x => x[0])
-    .join('')
-    .slice(0, 2);
+export function av(cls = '', tip = false) {
+  const m = userProfile();
+  const ini =
+    m.name
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(x => x[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || 'U';
   return `<span class="av ${cls}" style="--c:${m.c}" ${tip ? `data-tip="${esc(m.name)}"` : ''} aria-label="${esc(m.name)}">${ini}</span>`;
-}
-export function avStack(ids, max = 4, cls = 'sm') {
-  const v = ids.slice(0, max);
-  return `<span class="avs">${v.map(i => av(i, cls)).join('')}${ids.length > max ? `<span class="av ${cls} more" style="--c:var(--gray)">+${ids.length - max}</span>` : ''}</span>`;
 }
 export function stIcon(st, s = 14) {
   const c = `var(--st-${st})`;
@@ -65,11 +63,7 @@ export function hl(text, q) {
   return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
 }
 export function fmtComment(txt) {
-  let h = esc(txt);
-  D().members.forEach(m => {
-    h = h.split('@' + esc(m.name)).join(`<span class="mention">@${esc(m.name)}</span>`);
-  });
-  return h;
+  return esc(txt);
 }
 export const FT = {
   fig: { c: '#8662C9', i: 'pen-tool', n: 'Figma' },

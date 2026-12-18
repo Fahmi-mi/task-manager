@@ -1,11 +1,11 @@
 /* ---------- FAVORITES ---------- */
-import { allTasks, canSee, visibleProjects } from '../core/store.js';
+import { allTasks, visibleProjects } from '../core/store.js';
 import { empty } from '../ui/helpers.js';
 import { miniRow } from '../components/task-list.js';
 import { projectCard } from './projects.js';
 
 export function pageFavorites() {
-  const ps = visibleProjects().filter(p => p.fav && canSee(p));
+  const ps = visibleProjects().filter(p => p.fav);
   const ts = allTasks().filter(t => t.fav);
   return `<div class="page wide">
     <div class="ph"><div><h1>Favorites</h1><p>Projects and tasks you've starred for quick access.</p></div></div>

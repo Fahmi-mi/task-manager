@@ -16,30 +16,12 @@ export const DEFAULT_PREFS = {
   openTasks: 'drawer',
   name: 'Owner',
   title: '',
+  avatarColor: '#5A67D8',
 };
 
-export function emptyState(user = {}) {
-  const name = user.name || 'Owner';
-  const email = user.email || '';
+export function emptyState() {
   return {
-    ws: { name: 'Task Manager', url: 'personal', c: '#1D1C1A', brand: true },
-    workspaces: [{ id: 'w1', name: 'Task Manager', c: '#1D1C1A', plan: 'Personal', brand: true }],
-    me: 'm1',
-    members: [
-      {
-        id: 'm1',
-        name,
-        email,
-        role: 'Owner',
-        team: '',
-        title: '',
-        c: '#5A67D8',
-        status: 'active',
-        last: 0,
-        tz: '',
-      },
-    ],
-    teams: [],
+    ws: { name: 'Task Manager', c: '#1D1C1A', brand: true },
     projects: [],
     tasks: [],
     comments: [],
@@ -50,7 +32,6 @@ export function emptyState(user = {}) {
     projOrder: [],
     savedViews: [],
     recentSearches: [],
-    notifPrefs: {},
   };
 }
 
@@ -91,7 +72,6 @@ export const S = {
     pop: null,
     palette: null,
     loading: false,
-    offline: false,
     syncError: false,
     sel: new Set(),
     composer: null,
@@ -113,7 +93,6 @@ export const S = {
     searchQ: '',
     searchCat: 'all',
     myView: 'list',
-    membersTab: 'members',
     collapsedCols: {},
     errors: {},
     drafts: {},
@@ -138,7 +117,7 @@ export function applySnapshot(j) {
 }
 
 export function resetStore(user = S.ui.authUser || {}) {
-  S.data = emptyState(user);
+  S.data = emptyState();
   S.prefs = Object.assign({}, DEFAULT_PREFS, user?.name ? { name: user.name } : {});
   S.views = {};
   S.ui.collapsed = false;
@@ -214,16 +193,13 @@ export async function loadRemote(user = S.ui.authUser) {
   try {
     const res = await fetch('/api/state', ctrl ? { signal: ctrl.signal } : undefined);
     if (res.status === 401) {
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('tm:unauthorized'));
+      if (typeof window !== 'undefined') window.dispatchEvent?.(new CustomEvent('tm:unauthorized'));
       return false;
     }
     if (!res.ok) return false;
     const body = await res.json();
     if (body?.state && applySnapshot(body.state)) {
-      if (user?.email && me()) {
-        me().email = user.email;
-        if (user.name && !me().name) me().name = user.name;
-      }
+      if (user?.name && S.prefs.name === 'Owner') S.prefs.name = user.name;
       saveLocal();
       return true;
     }
@@ -251,8 +227,12 @@ export function save() {
 
 /* ---------- lookups ---------- */
 export const D = () => S.data;
-export const me = () => D().members.find(m => m.id === D().me);
-export const mem = id => D().members.find(m => m.id === id);
+export const userProfile = () => ({
+  name: S.prefs.name || S.ui.authUser?.name || 'Owner',
+  email: S.ui.authUser?.email || '',
+  c: S.prefs.avatarColor || '#5A67D8',
+  title: S.prefs.title || '',
+});
 export const proj = id => D().projects.find(p => p.id === id);
 export const task = id => D().tasks.find(t => t.id === id);
 export const pColor = p => PCOLORS[p?.color] || PCOLORS.slate;
@@ -261,9 +241,8 @@ export const visibleProjects = () =>
     .projOrder.map(proj)
     .filter(Boolean)
     .filter(p => !p.archived);
-export const canSee = p => Boolean(p) && (!p.private || p.members.includes(D().me));
 export const tasksOf = pid => D().tasks.filter(t => t.project === pid && !t.archived);
-export const allTasks = () => D().tasks.filter(t => !t.archived && canSee(proj(t.project)));
+export const allTasks = () => D().tasks.filter(t => !t.archived && proj(t.project));
 export const isOver = t => t.due && t.status !== 'done' && diffD(parse(t.due), TODAY) < 0;
 export const commentsOf = tid => D().comments.filter(c => c.task === tid);
 export function progressOf(pid) {
@@ -277,20 +256,8 @@ export function taskProg(t) {
   return { backlog: 0, todo: 5, progress: 45, review: 80 }[t.status] || 0;
 }
 
-/* ---------- activity + notification helpers ---------- */
+/* ---------- activity helper ---------- */
 export function logAct(verb, t, extra = '') {
-  D().activity.unshift({ id: uid('a'), by: D().me, verb, task: t?.id || null, project: t?.project || null, at: Date.now(), extra });
+  D().activity.unshift({ id: uid('a'), verb, task: t?.id || null, project: t?.project || null, at: Date.now(), extra });
   if (t) t.updated = Date.now();
 }
-
-/* ---------- teams ---------- */
-export const NO_TEAM = { id: '', name: 'No team', icon: 'users', c: '#8A867E', desc: '' };
-export function teamsList() {
-  const d = D();
-  if (!d.teams) d.teams = [];
-  return d.teams;
-}
-export function team(id) {
-  return teamsList().find(t => t.id === id) || null;
-}
-export const TM = new Proxy({}, { get: (_, k) => team(k) || NO_TEAM });
