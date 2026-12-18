@@ -205,7 +205,6 @@ A.set = el => {
   const k = el.dataset.k;
   let v = el.dataset.v;
   if (/Tab$|Cat$|Mode$|View$/.test(k)) fxSet({ tabs: true });
-  if (k === 'inboxSel' && !v) v = null;
   S.ui[k] = v;
   if (k === 'searchCat') S.ui.pop = null;
   render();
@@ -382,7 +381,7 @@ A.openTask = el => {
   S.ui.palette = null;
   S.ui.modals = [];
   S.ui.subOpen = null;
-  S.ui.drawerTab = S.ui.drawerTab || 'comments';
+  S.ui.drawerTab = S.ui.drawerTab === 'activity' ? 'activity' : 'notes';
   render();
   const dr = $('.drawer');
   if (dr && !dr.contains(document.activeElement)) dr.focus({ preventScroll: true });
@@ -503,7 +502,7 @@ A.delTask = el => {
   if (S.prefs.confirmDel === false && !el.dataset.demo) return run();
   confirmDlg({
     title: 'Delete task?',
-    body: `<b>${esc(t.title)}</b>${t.subtasks.length ? `, its ${t.subtasks.length} subtasks,` : ''} and ${commentsOf(t.id).length} comment${commentsOf(t.id).length === 1 ? '' : 's'} will be permanently deleted.`,
+    body: `<b>${esc(t.title)}</b>${t.subtasks.length ? `, its ${t.subtasks.length} subtasks,` : ''} and ${commentsOf(t.id).length} note${commentsOf(t.id).length === 1 ? '' : 's'} will be permanently deleted.`,
     ok: 'Delete task',
     danger: true,
     run,
@@ -823,7 +822,7 @@ IN.uploadFiles = el => {
   el.value = '';
 };
 
-/* comments */
+/* notes */
 IN.draft = el => {
   S.ui.drafts[el.dataset.id] = el.value;
   if (el.dataset.autosize != null) autosize(el);
@@ -833,20 +832,16 @@ A.postComment = el => {
   const id = el.dataset.id;
   const txt = (S.ui.drafts[id] || '').trim();
   if (!txt) {
-    $('#d-cmt, #inbox-reply')?.focus();
+    $('#d-cmt')?.focus();
     return;
   }
   const t = task(id);
-  if (
-    mutate(() => {
-      D().comments.push({ id: uid('c'), task: id, by: D().me, at: Date.now(), text: txt, re: {} });
-      logAct('commented on', t);
-      S.ui.drafts[id] = '';
-      S.ui.drawerTab = 'comments';
-    })
-  ) {
-    if (S.ui.route === 'inbox') toast('Reply posted');
-  }
+  mutate(() => {
+    D().comments.push({ id: uid('c'), task: id, at: Date.now(), text: txt });
+    logAct('added a note on', t);
+    S.ui.drafts[id] = '';
+    S.ui.drawerTab = 'notes';
+  });
 };
 A.delComment = el => {
   const c = D().comments.find(x => x.id === el.dataset.id);
@@ -854,17 +849,7 @@ A.delComment = el => {
   mutate(() => {
     D().comments = D().comments.filter(x => x !== c);
   });
-  toast('Comment deleted', { action: 'Undo', onAction: () => restore(snap) });
-};
-A.react = el => {
-  const c = D().comments.find(x => x.id === el.dataset.id);
-  const e = el.dataset.e;
-  S.ui.pop = null;
-  mutate(() => {
-    c.re = c.re || {};
-    const l = c.re[e] || [];
-    c.re[e] = l.includes(D().me) ? l.filter(x => x !== D().me) : [...l, D().me];
-  });
+  toast('Note deleted', { action: 'Undo', onAction: () => restore(snap) });
 };
 
 /* rich text description */
@@ -923,7 +908,7 @@ A.bulkDelete = () => {
   const ids = [...S.ui.sel];
   confirmDlg({
     title: `Delete ${ids.length} task${ids.length > 1 ? 's' : ''}?`,
-    body: 'The selected tasks, their subtasks, and comments will be permanently deleted.',
+    body: 'The selected tasks, their subtasks, and notes will be permanently deleted.',
     ok: `Delete ${ids.length} task${ids.length > 1 ? 's' : ''}`,
     danger: true,
     run: () => {
@@ -1298,7 +1283,7 @@ A.archiveProject = el => {
   S.ui.pop = null;
   confirmDlg({
     title: `Archive ${p.name}?`,
-    body: 'The project will be hidden from the sidebar and project lists. Tasks, files, and comments are kept, and you can restore it from Settings → Projects.',
+    body: 'The project will be hidden from the sidebar and project lists. Tasks, files, and notes are kept, and you can restore it from Settings → Projects.',
     ok: 'Archive project',
     icon: 'archive',
     run: () => {
@@ -1329,7 +1314,7 @@ A.delProject = el => {
   const n = tasksOf(p.id).length;
   confirmDlg({
     title: `Delete ${p.name}?`,
-    body: `This permanently deletes the project and its <b>${n} task${n === 1 ? '' : 's'}</b>, files, and comments for everyone. This can't be undone.`,
+    body: `This permanently deletes the project and its <b>${n} task${n === 1 ? '' : 's'}</b>, files, and notes permanently. This can't be undone.`,
     ok: 'Delete project',
     danger: true,
     typeName: p.name,
@@ -1412,39 +1397,6 @@ A.delFile = el => {
         toast(`Deleted ${f.name}`, { action: 'Undo', onAction: () => restore(snap) });
     },
   });
-};
-
-/* inbox & notifications */
-A.selNotif = el => {
-  const n = D().notifs.find(x => x.id === el.dataset.id);
-  n.read = true;
-  S.ui.inboxSel = n.id;
-  save();
-  render();
-};
-A.toggleRead = el => {
-  const n = D().notifs.find(x => x.id === el.dataset.id);
-  n.read = !n.read;
-  save();
-  render();
-};
-A.markAllRead = () => {
-  const n = D().notifs.filter(x => !x.read).length;
-  D().notifs.forEach(x => (x.read = true));
-  save();
-  render();
-  if (n) toast("You're all caught up.");
-};
-A.toggleUnreadOnly = () => {
-  S.ui.inboxUnread = !S.ui.inboxUnread;
-  render();
-};
-A.openNotif = el => {
-  const n = D().notifs.find(x => x.id === el.dataset.id);
-  n.read = true;
-  save();
-  if (n.task) A.openTask({ dataset: { id: n.task } });
-  else if (n.project) go('project', { id: n.project, tab: 'overview' });
 };
 
 /* search & palette */
@@ -1557,11 +1509,6 @@ IN.prefToggle = el => {
   S.prefs[el.dataset.k] = el.checked;
   save();
 };
-IN.npToggle = el => {
-  D().notifPrefs[el.dataset.k] = el.checked;
-  save();
-  toast('Notification preferences saved', { ms: 1500 });
-};
 IN.prefSel = el => {
   const k = el.dataset.k;
   S.prefs[k] = k === 'weekStart' ? +el.value : el.value;
@@ -1590,7 +1537,7 @@ A.saveWorkspace = () => {
 A.delWorkspace = () =>
   confirmDlg({
     title: `Clear ${D().ws.name}?`,
-    body: 'Every project, task, file, and comment in this workspace will be permanently deleted.',
+    body: 'Every project, task, file, and note in this workspace will be permanently deleted.',
     ok: 'Clear workspace',
     danger: true,
     typeName: D().ws.name,

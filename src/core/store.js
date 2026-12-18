@@ -26,7 +26,6 @@ export function emptyState() {
     tasks: [],
     comments: [],
     activity: [],
-    notifs: [],
     files: [],
     events: [],
     projOrder: [],
@@ -67,7 +66,7 @@ export const S = {
     expanded: {},
     drawer: null,
     drawerFull: false,
-    drawerTab: 'comments',
+    drawerTab: 'notes',
     modals: [],
     pop: null,
     palette: null,
@@ -85,10 +84,6 @@ export const S = {
     fileView: 'grid',
     projView: 'grid',
     homeTab: 'upcoming',
-    inboxCat: 'all',
-    inboxUnread: false,
-    inboxSel: null,
-    notifFilter: 'all',
     settings: 'appearance',
     searchQ: '',
     searchCat: 'all',
@@ -111,6 +106,7 @@ export function applySnapshot(j) {
   if (!j || !j.data || !Array.isArray(j.data.tasks)) return false;
   S.data = j.data;
   S.prefs = Object.assign({}, DEFAULT_PREFS, j.prefs || {});
+  if (S.prefs.home === 'inbox') S.prefs.home = 'home';
   S.views = j.views || {};
   S.ui.collapsed = !!j.collapsed;
   return true;

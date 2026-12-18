@@ -55,7 +55,7 @@ export function projActivity(p) {
   const as = D().activity.filter(a => a.project === p.id);
   const cs = D()
     .comments.filter(c => task(c.task)?.project === p.id)
-    .map(c => ({ id: c.id, by: c.by, verb: 'commented on', task: c.task, project: p.id, at: c.at, extra: '' }));
+    .map(c => ({ id: c.id, by: c.by, verb: 'added a note on', task: c.task, project: p.id, at: c.at, extra: '' }));
   const all = [...as, ...cs].sort((a, b) => b.at - a.at);
   const b = {};
   all.forEach(a => (b[dayBucket(a.at)] ||= []).push(a));

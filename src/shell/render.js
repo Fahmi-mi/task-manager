@@ -14,10 +14,8 @@ import { renderAuth } from '../pages/auth.js';
 
 export const ROUTE_NAMES = {
   home: 'Home',
-  inbox: 'Inbox',
   mytasks: 'My Tasks',
   favorites: 'Favorites',
-  notifications: 'Notifications',
   search: 'Search',
   overview: 'Overview',
   projects: 'Projects',
@@ -30,10 +28,8 @@ export const ROUTE_NAMES = {
 };
 export const ROUTE_ICONS = {
   home: 'house',
-  inbox: 'inbox',
   mytasks: 'circle-check',
   favorites: 'star',
-  notifications: 'bell',
   search: 'search',
   overview: 'layout-dashboard',
   projects: 'folder-kanban',
