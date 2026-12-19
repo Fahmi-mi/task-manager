@@ -60,12 +60,12 @@
   border-radius: 9px;
 }
 .pcard .more {
-  position: absolute;
-  top: 10px;
-  right: 10px;
   opacity: 0;
+  margin-right: -4px;
+  transition: opacity var(--dur);
 }
-.pcard:hover .more {
+.pcard:hover .more,
+.pcard .more:focus-visible {
   opacity: 1;
 }
 .pstatus {
@@ -95,19 +95,33 @@
 .proj-h .t {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px 12px;
   flex-wrap: wrap;
+}
+.proj-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.proj-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 .proj-h h1 {
   font-size: var(--fs-xl);
   font-weight: 600;
   margin: 0;
   letter-spacing: -0.018em;
+  min-width: 0;
 }
 /* tabs bleed to the edges; the first label still starts on the gutter (tab has 10px side padding) */
 .proj-h .tabs {
   margin: 0 calc(-1 * var(--gutter));
   padding: 0 calc(var(--gutter) - 10px);
+  -webkit-overflow-scrolling: touch;
 }
 .feed {
   display: flex;

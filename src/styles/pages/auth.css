@@ -13,7 +13,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 24px;
+  padding: max(18px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) 18px max(24px, env(safe-area-inset-left, 0px));
 }
 .brand {
   display: flex;
@@ -94,6 +94,7 @@
   text-align: center;
   color: var(--text-2);
   font-size: var(--fs-sm);
+  padding-bottom: max(18px, env(safe-area-inset-bottom, 0px));
 }
 .strength {
   display: flex;
