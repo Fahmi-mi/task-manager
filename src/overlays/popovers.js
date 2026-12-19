@@ -54,8 +54,8 @@ export function placePop() {
     y = p.y;
   if (x + w > innerWidth - 8) x = Math.max(8, (p.right ? p.x : p.x + (p.w || 0)) - w);
   if (y + h > innerHeight - 8) y = Math.max(8, (p.top != null ? p.top - 4 : p.y) - h);
-  el.style.left = x + 'px';
-  el.style.top = y + 'px';
+  el.style.left = Math.max(8, x) + 'px';
+  el.style.top = Math.max(8, y) + 'px';
 }
 export function closePop() {
   if (S.ui.pop) {
