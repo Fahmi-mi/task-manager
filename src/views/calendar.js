@@ -28,14 +28,15 @@ export function calendarHtml(ts, opt = {}) {
     const p = proj(t.project);
     return `<button class="cev ${t.status === 'done' ? 'done' : ''}${fxc('moved', t.id)}" style="--c:${pColor(p)}" draggable="true" data-drag-cal="${t.id}" data-a="openTask" data-id="${t.id}" data-ctx="task" title="${esc(t.title)}">${t.status === 'done' ? stIcon('done', 11) : prIcon(t.priority, 11)}<span class="trunc">${esc(t.title)}</span></button>`;
   };
-  const renderCard = it => {
+  const renderCard = (it, drag = true) => {
     if (it.ev) {
       const p = proj(it.ev.project);
       return `<button class="wcard event" style="--c:${pColor(p)}" data-a="pop" data-pop="event" data-id="${it.ev.id}"><span class="t"><span class="pdot" style="--c:${pColor(p)};border-radius:50%"></span>${esc(it.ev.title)}</span><span class="m">${ic('clock', 11)}${it.ev.time} · ${esc(p.name)}</span></button>`;
     }
     const t = it.t;
     const p = proj(t.project);
-    return `<button class="wcard${fxc('moved', t.id)}" style="--c:${pColor(p)}" draggable="true" data-drag-cal="${t.id}" data-a="openTask" data-id="${t.id}" data-ctx="task"><span class="t" style="${t.status === 'done' ? 'text-decoration:line-through;color:var(--text-3)' : ''}"><span class="pdot" style="--c:${pColor(p)}"></span>${esc(t.title)}</span><span class="m">${stIcon(t.status, 11)}${prIcon(t.priority, 11)}<span class="trunc grow">${esc(p.name)}</span></span></button>`;
+    const dragAttr = drag ? ` draggable="true" data-drag-cal="${t.id}"` : '';
+    return `<button class="wcard${fxc('moved', t.id)}" style="--c:${pColor(p)}"${dragAttr} data-a="openTask" data-id="${t.id}" data-ctx="task"><span class="t" style="${t.status === 'done' ? 'text-decoration:line-through;color:var(--text-3)' : ''}"><span class="pdot" style="--c:${pColor(p)}"></span>${esc(t.title)}</span><span class="m">${stIcon(t.status, 11)}${prIcon(t.priority, 11)}<span class="trunc grow">${esc(p.name)}</span></span></button>`;
   };
   let label, body;
   if (mode === 'month') {
@@ -74,7 +75,7 @@ export function calendarHtml(ts, opt = {}) {
           <div class="row" style="gap:8px;min-width:0"><h3 class="trunc">${fmtDate(selectedDs, true)}</h3>${agendaItems.length ? `<span class="badge">${agendaItems.length}</span>` : ''}</div>
           <button class="btn btn-secondary btn-sm" data-a="newTask" data-due="${selectedDs}" ${opt.project ? `data-project="${opt.project}"` : ''}>${ic('plus', 13)}Add task</button>
         </div>
-        <div class="cal-agenda-b">${agendaItems.map(renderCard).join('') || '<span class="faint" style="font-size:13px;padding:6px 0">No tasks or events on this day.</span>'}</div>
+        <div class="cal-agenda-b">${agendaItems.map(it => renderCard(it, false)).join('') || '<span class="faint" style="font-size:13px;padding:6px 0">No tasks or events on this day.</span>'}</div>
       </section>`;
   } else {
     const ws = startOfWeek(cur);

@@ -267,7 +267,7 @@ export function settingsBody(sec, title) {
             ? sessions
                 .map(s =>
                   srow(
-                    `<span class="row" style="gap:8px">${ic(/iPhone|Android|Mobile/i.test(s.userAgent) ? 'smartphone' : 'monitor', 15)}<span class="trunc" style="max-width:320px">${esc(s.userAgent)}</span>${s.cur ? '<span class="badge green">This device</span>' : ''}</span>`,
+                    `<span class="row" style="gap:8px;min-width:0">${ic(/iPhone|Android|Mobile/i.test(s.userAgent) ? 'smartphone' : 'monitor', 15)}<span class="trunc" style="max-width:min(320px,55vw)">${esc(s.userAgent)}</span>${s.cur ? '<span class="badge green">This device</span>' : ''}</span>`,
                     `Signed in ${ago(s.createdAt)}`,
                     s.cur ? '' : `<button class="btn btn-secondary btn-sm" data-a="revokeSession" data-id="${s.id}">Sign out</button>`,
                   ),
