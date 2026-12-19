@@ -1124,6 +1124,11 @@ A.calNav = el => {
   S.ui.calDate = d === 0 ? iso(TODAY) : S.ui.calMode === 'month' ? iso(new Date(cur.getFullYear(), cur.getMonth() + d, 1)) : iso(addD(cur, d * 7));
   render();
 };
+A.calSelectDay = el => {
+  if (!el.dataset.date || S.ui.calDate === el.dataset.date) return;
+  S.ui.calDate = el.dataset.date;
+  render();
+};
 A.tlToday = () => {
   const r = $('#tl-right');
   if (r) r.scrollTo({ left: Math.max(0, +$('.tl').dataset.tlToday - 160), behavior: 'smooth' });
