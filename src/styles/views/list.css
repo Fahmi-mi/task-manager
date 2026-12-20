@@ -182,7 +182,7 @@
   font-size: var(--fs-sm);
 }
 .bulkbar.enter {
-  animation: popUp 0.28s var(--spring);
+  animation: popUp 0.28s var(--ease);
 }
 .bulkbar .btn {
   color: var(--text-inv);
