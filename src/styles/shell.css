@@ -79,6 +79,7 @@ svg.logo {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
   padding: 4px 8px 12px;
   scrollbar-width: none;
 }

@@ -19,6 +19,7 @@
   justify-content: center;
   padding: 10vh 16px 16px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .modal {
   width: 100%;
@@ -56,6 +57,7 @@
 .modal-b {
   padding: 14px 16px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -162,6 +164,7 @@
 .drawer-b {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px 24px 32px;
 }
 .drawer.full .drawer-b {
@@ -420,6 +423,7 @@
   transform-origin: top left;
   max-height: min(420px, 70vh);
   overflow-y: auto;
+  overscroll-behavior: contain;
   font-size: var(--fs);
 }
 @keyframes popIn {
@@ -638,6 +642,7 @@
 }
 .pal-list {
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   flex: 1;
 }
@@ -727,7 +732,7 @@
 }
 .toast {
   pointer-events: auto;
-  animation-timing-function: var(--spring) !important;
+  animation-timing-function: var(--ease) !important;
   display: flex;
   align-items: center;
   gap: 10px;

@@ -147,7 +147,7 @@
 }
 .fx-done .check,
 .fx-done .done-ic {
-  animation: popCheck 0.42s var(--spring) both;
+  animation: popCheck 0.42s var(--ease) both;
 }
 .fx-done .tt,
 .fx-done .title {
@@ -157,11 +157,11 @@
 }
 /* dropped, created */
 .kcard.fx-moved {
-  animation: land 0.5s var(--spring) both;
+  animation: land 0.5s var(--ease) both;
 }
 .cev.fx-moved,
 .wcard.fx-moved {
-  animation: popCheck 0.4s var(--spring) both;
+  animation: popCheck 0.4s var(--ease) both;
 }
 .trow.fx-added,
 .mini.fx-added {
@@ -213,7 +213,7 @@
   animation-delay: 0.24s;
 }
 .onb.fx-step .ready-row .ok {
-  animation: popCheck 0.42s var(--spring) both;
+  animation: popCheck 0.42s var(--ease) both;
 }
 .onb.fx-step .ready-row:nth-child(1) .ok {
   animation-delay: 0.18s;
@@ -225,7 +225,7 @@
   animation-delay: 0.42s;
 }
 .onb.fx-step .ready-badge {
-  animation: popCheck 0.5s 0.05s var(--spring) both;
+  animation: popCheck 0.5s 0.05s var(--ease) both;
 }
 /* tactile micro-feedback */
 .check:active {
@@ -238,7 +238,7 @@
     transform 0.12s var(--ease);
 }
 .toggle::after {
-  transition: transform 0.28s var(--spring);
+  transition: transform 0.28s var(--ease);
 }
 .pcard {
   transition:
